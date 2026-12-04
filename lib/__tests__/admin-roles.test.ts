@@ -58,6 +58,13 @@ describe("admin route gating", () => {
     ["app/api/admin/users/[id]/route.ts", ["support"]],
     // Configuration: support reads; only an admin changes a switch.
     ["app/api/admin/config/route.ts", ["support", "admin"]],
+    // Overview: every admin sees the totals (agency numbers are added only
+    // for support and up, inside the handler). Integrations: support reads
+    // and tests; only an admin changes a setting. The assistant reads the
+    // activity log, so it asks for the same level as that screen.
+    ["app/api/admin/overview/route.ts", ["viewer"]],
+    ["app/api/admin/integrations/route.ts", ["support", "admin"]],
+    ["app/api/admin/ask/route.ts", ["support"]],
   ]
   for (const [route, levels] of routes) {
     it(`${route} requires ${levels.join(" / ")}`, () => {

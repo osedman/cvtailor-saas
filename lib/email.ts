@@ -1,4 +1,4 @@
-import { stagingAllowlistExtras } from "@/lib/admin-settings"
+import { stagingAllowlistExtras, recordIntegration } from "@/lib/admin-settings"
 import { appPath, getMarketingOrigin, marketingPath } from '@/lib/site-url'
 
 /**
@@ -111,7 +111,12 @@ export async function sendEmail(opts: {
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const outcome = await attemptSend(key, from, opts)
-    if (outcome.sent || !outcome.retryable) return outcome
+    if (outcome.sent || !outcome.retryable) {
+      // What the admin Integrations tab reads: when email last really worked.
+      // Status code only — a Resend error body can name the recipient.
+      void recordIntegration("email", outcome.sent, outcome.error?.match(/^Resend \d+/)?.[0] ?? "Could not reach Resend")
+      return outcome
+    }
     lastError = outcome.error ?? "unknown"
     if (attempt < MAX_ATTEMPTS) {
       // Honour Retry-After when Resend sends one; otherwise 500ms, 1s.
@@ -119,6 +124,7 @@ export async function sendEmail(opts: {
       await new Promise((r) => setTimeout(r, wait))
     }
   }
+  void recordIntegration("email", false, lastError.match(/^Resend \d+/)?.[0] ?? "Could not reach Resend")
   return { sent: false, error: `${lastError} (after ${MAX_ATTEMPTS} attempts)` }
 }
 

@@ -96,7 +96,7 @@ describe("staging email allowlist", () => {
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v)
     vi.stubEnv("RESEND_API_KEY", "re_test")
     const stagingAllowlistExtras = vi.fn(async () => extras)
-    vi.doMock("@/lib/admin-settings", () => ({ stagingAllowlistExtras }))
+    vi.doMock("@/lib/admin-settings", () => ({ stagingAllowlistExtras, recordIntegration: vi.fn(async () => {}) }))
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }))
     const { sendEmail } = await import("../email")
     const result = await sendEmail({ to, subject: "s", html: "<p>h</p>" })

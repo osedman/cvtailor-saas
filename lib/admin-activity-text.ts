@@ -42,6 +42,12 @@ const SETTING_NAMES: Record<string, string> = {
   "kill.course_microsoft_learn": "Microsoft Learn courses",
 }
 
+const INTEGRATION_SETTING_NAMES: Record<string, string> = {
+  "config.youtube": "YouTube courses",
+  "config.microsoft_learn": "Microsoft Learn courses",
+  "config.course_region": "the course region",
+}
+
 function listOf(value: unknown): string[] {
   const list = field(value, "addresses")
   return Array.isArray(list) ? list.filter((a): a is string => typeof a === "string") : []
@@ -95,7 +101,10 @@ export function describeActivity(
       return `${e.actorName} changed who staging may email`
     }
     if (name) return `${e.actorName} switched ${name} ${field(e.to, "off") === true ? "off" : "back on"}`
+    const integration = INTEGRATION_SETTING_NAMES[target]
+    if (integration) return e.to ? `${e.actorName} changed the settings for ${integration}` : `${e.actorName} put the settings for ${integration} back to the default`
   }
+  if (e.area === "config" && e.action === "question_asked") return `${e.actorName} asked the admin assistant a question`
   if (e.area === "users") {
     const was = field(e.from, "tailors_used")
     if (e.action === "limits_reset") return `${e.actorName} reset the limits for ${target}`
