@@ -73,3 +73,45 @@ export async function recordCronRun(job: string, startedAt: Date, ok: boolean, s
     console.error("[cron-runs] not recorded:", e instanceof Error ? e.message : e)
   }
 }
+
+/** The integrations whose last real use is recorded (see integration_status). */
+export type TrackedIntegration =
+  | "database" | "ai" | "email" | "job_market" | "youtube" | "microsoft_learn" | "google_calendar" | "microsoft_calendar"
+
+const OK_WRITE_GAP_MS = 5 * 60_000
+const lastOkWrite = new Map<string, number>()
+
+/** A failure as a few plain words. Never an address or any content. */
+export function shortIntegrationError(input: unknown): string {
+  const raw = input instanceof Error ? input.message : String(input ?? "")
+  return raw.replace(/\S+@\S+/g, "[address]").replace(/\s+/g, " ").trim().slice(0, 160) || "Unknown error"
+}
+
+/**
+ * Record that an integration just worked or just failed. Never throws and
+ * never blocks: bookkeeping must not break the thing it is describing.
+ * A success is written at most once every five minutes per lambda; a failure
+ * is always written.
+ */
+export async function recordIntegration(key: TrackedIntegration, ok: boolean, error?: unknown, source: "use" | "test" = "use"): Promise<void> {
+  try {
+    if (ok && source === "use") {
+      const last = lastOkWrite.get(key) ?? 0
+      if (Date.now() - last < OK_WRITE_GAP_MS) return
+      lastOkWrite.set(key, Date.now())
+    }
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const svc = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !svc) return
+    const now = new Date().toISOString()
+    const row: Record<string, unknown> = ok
+      ? { key, last_ok_at: now, last_source: source, updated_at: now }
+      : { key, last_fail_at: now, last_error: shortIntegrationError(error), last_source: source, updated_at: now }
+    const { error: writeErr } = await createClient(url, svc, { auth: { autoRefreshToken: false, persistSession: false } })
+      .from("integration_status")
+      .upsert(row, { onConflict: "key" })
+    if (writeErr) console.error("[integration-status] not recorded:", writeErr.message)
+  } catch (e) {
+    console.error("[integration-status] not recorded:", e instanceof Error ? e.message : e)
+  }
+}

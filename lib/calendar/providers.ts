@@ -14,6 +14,14 @@
 
 import { getBusinessOrigin } from "@/lib/site-url"
 import type { Interval } from "./windows"
+import { recordIntegration } from "@/lib/admin-settings"
+
+/** For the admin Integrations tab. A 4xx is one person's expired connection,
+ * not the integration failing, so only a 5xx counts as a failure. */
+function noteCalendar(key: "google_calendar" | "microsoft_calendar", status: number): void {
+  if (status < 400) void recordIntegration(key, true)
+  else if (status >= 500) void recordIntegration(key, false, `Answered ${status}`)
+}
 
 export type CalendarProvider = "google" | "microsoft"
 
@@ -131,6 +139,7 @@ const google: ProviderDef = {
       headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ timeMin: from, timeMax: to, items: [{ id: "primary" }] }),
     })
+    noteCalendar("google_calendar", res.status)
     if (!res.ok) throw new Error(`Google freeBusy failed (${res.status})`)
     const body = (await res.json()) as { calendars?: { primary?: { busy?: Array<{ start: string; end: string }> } } }
     return (body.calendars?.primary?.busy ?? []).map((b) => ({ start: b.start, end: b.end }))
@@ -179,6 +188,7 @@ const microsoft: ProviderDef = {
     const res = await fetch(`https://graph.microsoft.com/v1.0/me/calendarView?${q}`, {
       headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.timezone="UTC"' },
     })
+    noteCalendar("microsoft_calendar", res.status)
     if (!res.ok) throw new Error(`Microsoft calendarView failed (${res.status})`)
     const body = (await res.json()) as { value?: Array<{ start: { dateTime: string }; end: { dateTime: string }; showAs?: string }> }
     return (body.value ?? [])

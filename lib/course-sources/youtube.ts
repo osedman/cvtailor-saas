@@ -1,3 +1,5 @@
+import { courseRegion, youtubeConfig, type Settings } from '@/lib/admin-config'
+import { readSettings } from '@/lib/admin-settings'
 import type { CourseLevel, CourseSource, CourseSourceRecord } from '@/lib/course-sources/types'
 import { normalizeSkillTag, uniqueStrings } from '@/lib/course-sources/types'
 
@@ -89,7 +91,9 @@ function parseIsoDurationMinutes(raw: unknown): number | null {
   return total > 0 ? total : null
 }
 
-function configuredQueries(): string[] {
+function configuredQueries(fromAdmin: string[]): string[] {
+  // The admin Integrations tab wins, then the environment, then the default.
+  if (fromAdmin.length) return fromAdmin.slice(0, 20)
   const configured = process.env.YOUTUBE_COURSE_QUERIES
     ?.split(',')
     .map((query) => query.trim())
@@ -97,7 +101,8 @@ function configuredQueries(): string[] {
   return (configured?.length ? configured : DEFAULT_QUERIES).slice(0, 20)
 }
 
-function vettedChannels(): Set<string> {
+function vettedChannels(fromAdmin: string[]): Set<string> {
+  if (fromAdmin.length) return new Set(fromAdmin)
   const configured = (process.env.YOUTUBE_COURSE_CHANNEL_IDS || '')
     .split(',')
     .map((id) => id.trim())
@@ -107,6 +112,25 @@ function vettedChannels(): Set<string> {
   // sync appears to do nothing — 40 videos went to review that way on the
   // first run.
   return new Set(configured.length > 0 ? configured : DEFAULT_TRUSTED_CHANNELS)
+}
+
+/** What the next sync will use, and where each value comes from. For the admin area. */
+export function youtubeEffectiveConfig(settings: Settings): {
+  queries: string[]; channelIds: string[]; region: string
+  queriesFrom: 'admin' | 'environment' | 'default'; channelsFrom: 'admin' | 'environment' | 'default'
+} {
+  const admin = youtubeConfig(settings)
+  return {
+    queries: configuredQueries(admin.queries),
+    channelIds: [...vettedChannels(admin.channelIds)],
+    region: effectiveRegion(settings),
+    queriesFrom: admin.queries.length ? 'admin' : process.env.YOUTUBE_COURSE_QUERIES?.trim() ? 'environment' : 'default',
+    channelsFrom: admin.channelIds.length ? 'admin' : process.env.YOUTUBE_COURSE_CHANNEL_IDS?.trim() ? 'environment' : 'default',
+  }
+}
+
+export function effectiveRegion(settings: Settings): string {
+  return courseRegion(settings) ?? (process.env.COURSE_SOURCE_REGION || 'GB').toUpperCase().slice(0, 2)
 }
 
 async function search(query: string, apiKey: string, region: string): Promise<SearchItem[]> {
@@ -195,10 +219,12 @@ export const youtubeCourseSource: CourseSource = {
     const apiKey = process.env.YOUTUBE_API_KEY
     if (!apiKey) return []
 
-    const region = (process.env.COURSE_SOURCE_REGION || 'GB').toUpperCase().slice(0, 2)
-    const allowedChannels = vettedChannels()
+    const settings = await readSettings()
+    const admin = youtubeConfig(settings)
+    const region = effectiveRegion(settings)
+    const allowedChannels = vettedChannels(admin.channelIds)
     const queryResults = await Promise.all(
-      configuredQueries().map(async (query) => ({ query, items: await search(query, apiKey, region) })),
+      configuredQueries(admin.queries).map(async (query) => ({ query, items: await search(query, apiKey, region) })),
     )
     const ids = [...new Set(queryResults.flatMap(({ items }) =>
       items.map((item) => item.id?.videoId).filter((id): id is string => typeof id === 'string'),

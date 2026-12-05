@@ -516,9 +516,51 @@
 .ns .ns-admin-input:focus-visible {
   outline: 2px solid var(--ns-coral); outline-offset: 2px;
 }
+/* ── Admin Overview (4 Dec 2026) ─────────────────────────────────────────
+   Built to the Figma frames "Admin — Overview · Consumer tab / Agencies tab /
+   Integrations tab" and "Admin — Ask about an issue". Same tokens. */
+.ns .ns-admin-subtabs { display: flex; gap: 26px; border-bottom: 1px solid var(--ns-border); overflow-x: auto; scrollbar-width: none; }
+.ns .ns-admin-subtabs::-webkit-scrollbar { display: none; }
+.ns .ns-admin-subtab {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; cursor: pointer;
+  padding: 12px 0 10px; margin-bottom: -1px; background: none;
+  font-size: 14px; font-weight: 500; color: #5c534c;
+  border-bottom: 2px solid transparent;
+}
+.ns .ns-admin-subtab:hover { color: var(--ns-ink); }
+.ns .ns-admin-subtab[aria-selected="true"] { color: var(--ns-ink); font-weight: 600; border-bottom-color: var(--ns-coral); }
+.ns .ns-admin-count {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 500; line-height: 1.5;
+  background: var(--ns-tint-2); color: var(--ns-coral-deep);
+}
+.ns .ns-admin-chip-solid { background: var(--ns-coral-deep); border-color: var(--ns-coral-deep); color: #fff; }
+.ns .ns-admin-chip-coral { background: var(--ns-coral-deep); border-color: var(--ns-coral-deep); color: #fff; }
+.ns .ns-admin-chip-quiet { background: var(--ns-cream); border-color: var(--ns-cream); color: var(--ns-ink); }
+.ns .ns-admin-step { background: var(--ns-paper); border: 1px solid var(--ns-border); border-radius: 12px; padding: 14px; }
+.ns .ns-admin-step[data-weakest="true"] { background: var(--ns-tint-1); border: 1.5px solid var(--ns-coral); }
+.ns .ns-admin-link {
+  font-size: 12.5px; font-weight: 600; color: var(--ns-coral-deep); background: none; cursor: pointer;
+  padding: 6px 0; border-radius: 4px;
+}
+.ns .ns-admin-link:hover { text-decoration: underline; }
+.ns .ns-admin-textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+.ns .ns-admin-ask {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: 440px; max-width: 100vw;
+  display: flex; flex-direction: column;
+  background: var(--ns-paper); border-left: 1px solid var(--ns-border);
+  box-shadow: -12px 0 32px rgba(30, 24, 19, 0.08);
+}
+.ns .ns-admin-ask-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(30, 24, 19, 0.25); }
+.ns .ns-admin-subtab:focus-visible,
+.ns .ns-admin-link:focus-visible {
+  outline: 2px solid var(--ns-coral); outline-offset: 2px;
+}
 @media (max-width: 640px) {
   /* Thumb-sized targets where the controls stack. */
   .ns .ns-admin-btn, .ns .ns-admin-input { min-height: 44px; }
+  .ns .ns-admin-subtab { padding: 14px 0 12px; }
+  .ns .ns-admin-link { padding: 12px 0; }
   .ns .ns-admin-btn-sm { min-height: 40px; }
   .ns .ns-admin-filter { padding: 11px 14px; }
 }

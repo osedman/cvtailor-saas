@@ -1,4 +1,4 @@
-import { anyKilled } from "@/lib/admin-settings"
+import { anyKilled, recordIntegration } from "@/lib/admin-settings"
 /**
  * Live job-market insight for the career path. Pure helpers here are unit
  * tested; the network call is isolated in fetchMarket().
@@ -177,7 +177,11 @@ export async function fetchMarket(role: string, region: string): Promise<MarketF
         Authorization: `Basic ${Buffer.from(`${process.env.REED_API_KEY}:`).toString("base64")}`,
       },
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      void recordIntegration("job_market", false, `Reed answered ${res.status}`)
+      return null
+    }
+    void recordIntegration("job_market", true)
     const data = (await res.json()) as { totalResults?: number; results?: ReedResult[] }
     const jobs: MarketJob[] = (data.results ?? []).map((r) => ({
       title: (r.jobTitle ?? "").slice(0, 160),
@@ -207,6 +211,7 @@ export async function fetchMarket(role: string, region: string): Promise<MarketF
       fetchedAt: new Date().toISOString(),
     }
   } catch {
+    void recordIntegration("job_market", false, "Could not reach Reed")
     return null
   }
 }

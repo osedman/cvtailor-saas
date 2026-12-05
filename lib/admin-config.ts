@@ -18,7 +18,20 @@ export const KILL_KEYS = [
 export type KillKey = (typeof KILL_KEYS)[number]
 
 export const ALLOWLIST_KEY = "email.staging_allowlist" as const
-export type SettingKey = KillKey | typeof ALLOWLIST_KEY
+
+/**
+ * Non-secret settings for an integration (4 Dec 2026), editable from the
+ * Integrations tab. Database half: 20261204120000_admin_integrations.sql.
+ * A missing row means "the environment's value, else the built-in default".
+ * API keys are never settings: they stay in the environment.
+ */
+export const CONFIG_KEYS = ["config.youtube", "config.microsoft_learn", "config.course_region"] as const
+export type ConfigKey = (typeof CONFIG_KEYS)[number]
+export function isConfigKey(v: unknown): v is ConfigKey {
+  return typeof v === "string" && (CONFIG_KEYS as readonly string[]).includes(v)
+}
+
+export type SettingKey = KillKey | typeof ALLOWLIST_KEY | ConfigKey
 
 export function isKillKey(v: unknown): v is KillKey {
   return typeof v === "string" && (KILL_KEYS as readonly string[]).includes(v)
@@ -90,4 +103,65 @@ export function safeCronSummary(input: unknown): Record<string, number | string 
     else if (typeof v === "string" && v.length <= 80 && !v.includes("@")) out[k] = v
   }
   return out
+}
+
+// ── Integration settings ──────────────────────────────────────────────────
+
+export const YOUTUBE_MAX_QUERIES = 20
+export const YOUTUBE_MAX_CHANNELS = 50
+export const MS_LEARN_MIN = 100
+export const MS_LEARN_MAX = 10_000
+
+export interface YoutubeConfig { queries: string[]; channelIds: string[] }
+
+const list = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,\n]/) : [])
+    .filter((x): x is string => typeof x === "string")
+    .map((x) => x.trim())
+    .filter(Boolean)
+
+/** What the stored row says, with anything malformed dropped. Empty lists mean "not set". */
+export function youtubeConfig(settings: Settings): YoutubeConfig {
+  const v = settings["config.youtube"]
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {}
+  return { queries: list(o.queries).slice(0, YOUTUBE_MAX_QUERIES), channelIds: list(o.channelIds).slice(0, YOUTUBE_MAX_CHANNELS) }
+}
+
+export function microsoftLearnMax(settings: Settings): number | null {
+  const v = settings["config.microsoft_learn"]
+  const n = v && typeof v === "object" ? (v as { maxRecords?: unknown }).maxRecords : null
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 ? n : null
+}
+
+export function courseRegion(settings: Settings): string | null {
+  const v = settings["config.course_region"]
+  const r = v && typeof v === "object" ? (v as { region?: unknown }).region : null
+  return typeof r === "string" && /^[A-Z]{2}$/.test(r) ? r : null
+}
+
+/**
+ * A validated integration setting, or the sentence saying why not.
+ * `value: null` means "remove the row" (back to the environment or default).
+ */
+export function parseConfigValue(key: ConfigKey, body: Record<string, unknown> | null): { value: Record<string, unknown> | null } | { error: string } {
+  if (key === "config.youtube") {
+    const queries = [...new Set(list(body?.queries))]
+    const channelIds = [...new Set(list(body?.channelIds))]
+    if (queries.length > YOUTUBE_MAX_QUERIES) return { error: `Use at most ${YOUTUBE_MAX_QUERIES} search terms. Each one uses part of the daily YouTube quota.` }
+    if (queries.some((q) => q.length > 80 || q.includes("@"))) return { error: "Each search term must be 80 characters or fewer." }
+    if (channelIds.length > YOUTUBE_MAX_CHANNELS) return { error: `Use at most ${YOUTUBE_MAX_CHANNELS} channels.` }
+    if (channelIds.some((c) => !/^UC[A-Za-z0-9_-]{22}$/.test(c))) return { error: "A channel ID starts with UC and is 24 characters long. Copy it from the channel's address." }
+    return { value: queries.length || channelIds.length ? { queries, channelIds } : null }
+  }
+  if (key === "config.microsoft_learn") {
+    const raw = body?.maxRecords
+    if (raw === null || raw === undefined || raw === "") return { value: null }
+    const n = typeof raw === "number" ? raw : Number(raw)
+    if (!Number.isInteger(n) || n < MS_LEARN_MIN || n > MS_LEARN_MAX) return { error: `Enter a whole number between ${MS_LEARN_MIN} and ${MS_LEARN_MAX}.` }
+    return { value: { maxRecords: n } }
+  }
+  const region = typeof body?.region === "string" ? body.region.trim().toUpperCase() : ""
+  if (!region) return { value: null }
+  if (!/^[A-Z]{2}$/.test(region)) return { error: "Enter a two-letter country code, for example GB." }
+  return { value: { region } }
 }

@@ -42,7 +42,7 @@ export function useAdmin(): AdminContextValue {
 export const TWO_STEP_PATH = "/admin/two-step"
 
 const TABS: Array<{ href: string; label: string; short: string; needs: AdminRole }> = [
-  { href: "/admin", label: "Product health", short: "Health", needs: "viewer" },
+  { href: "/admin", label: "Overview", short: "Overview", needs: "viewer" },
   { href: "/admin/insights", label: "Insights & ops", short: "Insights", needs: "viewer" },
   { href: "/admin/courses", label: "Courses", short: "Courses", needs: "admin" },
   { href: "/admin/users", label: "Users", short: "Users", needs: "support" },
