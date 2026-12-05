@@ -1,3 +1,5 @@
+import { microsoftLearnMax, type Settings } from '@/lib/admin-config'
+import { readSettings } from '@/lib/admin-settings'
 import type { CourseLevel, CourseSource, CourseSourceRecord } from '@/lib/course-sources/types'
 import { uniqueStrings } from '@/lib/course-sources/types'
 
@@ -107,7 +109,12 @@ export const microsoftLearnSource: CourseSource = {
     // 2k ceiling silently dropped over half of it — and which half depended on
     // Microsoft's ordering, not on quality. 5k takes everything with headroom;
     // the env var stays for pinning a smaller set in development.
-    const max = Math.max(1, Number(process.env.MICROSOFT_LEARN_MAX_RECORDS) || 5_000)
+    const max = microsoftLearnEffectiveMax(await readSettings())
     return records.slice(0, max)
   },
+}
+
+/** How many records the next sync keeps: the admin setting, else the environment, else 5,000. */
+export function microsoftLearnEffectiveMax(settings: Settings): number {
+  return microsoftLearnMax(settings) ?? Math.max(1, Number(process.env.MICROSOFT_LEARN_MAX_RECORDS) || 5_000)
 }
