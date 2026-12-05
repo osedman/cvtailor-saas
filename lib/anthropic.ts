@@ -2,11 +2,30 @@ import Anthropic from '@anthropic-ai/sdk'
 import { courseProviderPrompt } from '@/lib/course-sources/registry'
 import type { RoleMatch } from '@/lib/matching/role-match'
 import { timedFetch } from '@/lib/server-timing'
+import { recordIntegration } from '@/lib/admin-settings'
+
+/**
+ * Notes whether the AI service answered, for the admin Integrations tab.
+ * A 4xx other than a refused key is our own request being wrong, not the
+ * integration being down, so it is not counted either way.
+ */
+const notedFetch: typeof fetch = async (input, init) => {
+  try {
+    const res = await timedFetch(input, init)
+    if (res.ok) void recordIntegration("ai", true)
+    else if (res.status === 401 || res.status === 403) void recordIntegration("ai", false, "401 key refused")
+    else if (res.status >= 500) void recordIntegration("ai", false, `Answered ${res.status}`)
+    return res
+  } catch (e) {
+    void recordIntegration("ai", false, "timeout")
+    throw e
+  }
+}
 
 export const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY!,
   // AI calls show up as `ai` in Server-Timing and the [slow] log.
-  fetch: timedFetch,
+  fetch: notedFetch,
 })
 
 // ── Two-pass pipeline types ─────────────────────────────────────────────
