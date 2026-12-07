@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { currentAdmin } from "@/lib/admin-access"
-import { roleNeedsTwoStep } from "@/lib/admin-roles"
+import { canMakeChanges, roleNeedsTwoStep } from "@/lib/admin-roles"
 import { withTiming } from "@/lib/server-timing"
 
 /**
@@ -17,7 +17,7 @@ async function GET_handler() {
     role: admin.role,
     twoStep: admin.twoStep,
     needsTwoStep,
-    canWrite: needsTwoStep && admin.twoStep,
+    canWrite: canMakeChanges(admin.role, admin.twoStep),
   })
 }
 
