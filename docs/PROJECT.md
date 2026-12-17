@@ -9278,3 +9278,18 @@ On Ose's go ("ship it"). Order kept: the migration first, then the code.
 
 Still to verify by effect, by Ose on Meridian Health: the shortlist ask
 arrives from notices@tailrecruit.com.
+
+### 17 Dec 2026 — Apply Pack PRD drafted (consumer, step 1 of 3)
+
+Ose asked for an in-depth PRD for the "apply pack". The user pastes a job
+link; Tailr builds a tailored CV, answers to the screening questions, copy
+fields and a tracker entry. The candidate applies on the employer's site;
+Tailr never submits. The PRD covers 28 functional requirements, two new
+tables (`apply_profiles`, `apply_packs`), the ToS and privacy guardrails,
+5 Figma frames needed before any build, and a 4-phase rollout.
+
+The PRD lives in a Claude doc: https://claude.ai/artifact/WCWMo8vNK63eLSXFsNvdm9
+
+Found while writing it: `app/api/scrape-job` fetches LinkedIn's guest job
+endpoint. LinkedIn's terms forbid this, and CLAUDE.md rules it out. The PRD
+recommends removing it now (open question 1). Nothing has been built.
