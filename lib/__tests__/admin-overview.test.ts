@@ -309,15 +309,26 @@ describe("ask about an issue", () => {
 })
 
 describe("overview screen", () => {
-  it("the home tab is the Overview and keeps the old charts underneath", () => {
-    expect(read("components/admin/admin-shell.tsx")).toContain('{ href: "/admin", label: "Overview"')
-    const page = read("app/admin/page.tsx")
+  // 17 Dec 2026: Ose asked for the original Product health page back as the
+  // admin home, with the Overview one click away and a way back to the app.
+  it("admin home is Product health, with a way deeper and a way back to Tailr", () => {
+    const shell = read("components/admin/admin-shell.tsx")
+    expect(shell).toContain('{ href: "/admin", label: "Product health"')
+    expect(shell).toContain('{ href: "/admin/overview", label: "Overview"')
+    expect(shell).toContain('href="/tailor"')
+    const home = read("app/admin/page.tsx")
+    expect(home).toContain("Product health")
+    expect(home).toContain('href="/admin/overview"')
+  })
+
+  it("the Overview keeps every part and the old charts underneath", () => {
+    const page = read("app/admin/overview/page.tsx")
     for (const piece of ["<NeedsYou", "<ConsumerTab", "<AgenciesTab", "<IntegrationsTab", "<AskPanel"]) expect(page).toContain(piece)
     expect(read("components/admin/overview/consumer-tab.tsx")).toContain("<AllNumbers")
   })
 
   it("tabs are real tabs, and each part of the page can fail on its own", () => {
-    const page = read("app/admin/page.tsx")
+    const page = read("app/admin/overview/page.tsx")
     expect(page).toContain('role="tablist"')
     expect(page).toContain('role="tabpanel"')
     expect(page.match(/<PartError/g)!.length).toBeGreaterThanOrEqual(4)
