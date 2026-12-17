@@ -12,7 +12,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Loader2 } from "lucide-react"
+import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
 import { roleAllows, type AdminRole } from "@/lib/admin-roles"
@@ -42,7 +42,8 @@ export function useAdmin(): AdminContextValue {
 export const TWO_STEP_PATH = "/admin/two-step"
 
 const TABS: Array<{ href: string; label: string; short: string; needs: AdminRole }> = [
-  { href: "/admin", label: "Overview", short: "Overview", needs: "viewer" },
+  { href: "/admin", label: "Product health", short: "Health", needs: "viewer" },
+  { href: "/admin/overview", label: "Overview", short: "Overview", needs: "viewer" },
   { href: "/admin/insights", label: "Insights & ops", short: "Insights", needs: "viewer" },
   { href: "/admin/courses", label: "Courses", short: "Courses", needs: "admin" },
   { href: "/admin/users", label: "Users", short: "Users", needs: "support" },
@@ -106,14 +107,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 const current = t.href === "/admin" ? pathname === "/admin" : pathname.startsWith(t.href)
                 return (
                   <Link key={t.href} href={t.href} className="ns-admin-tab" aria-current={current ? "page" : undefined}>
-                    <span className="sm:hidden">{t.short}</span>
-                    <span className="hidden sm:inline">{t.label}</span>
+                    <span className="2xl:hidden">{t.short}</span>
+                    <span className="hidden 2xl:inline">{t.label}</span>
                   </Link>
                 )
               })}
             </nav>
-            <div className="hidden shrink-0 items-center gap-2 md:flex">
-              <span className="max-w-[180px] truncate text-[12px] font-medium text-[#5c534c]">{displayName}</span>
+            <Link href="/tailor" className="flex shrink-0 items-center gap-1.5 rounded py-2 text-[12px] font-medium text-[#5c534c] hover:text-[#b3341b]" aria-label="Back to the Tailr app">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">Back to Tailr</span>
+              <span className="sm:hidden">Tailr</span>
+            </Link>
+            <div className="hidden shrink-0 items-center gap-2 lg:flex">
+              <span className="hidden max-w-[180px] truncate text-[12px] font-medium text-[#5c534c] 2xl:inline">{displayName}</span>
               <span className="ns-admin-pill">{ROLE_LABELS[me.role]}</span>
             </div>
           </div>

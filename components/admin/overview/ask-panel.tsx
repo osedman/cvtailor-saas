@@ -64,7 +64,7 @@ export function AskPanel({ onClose, onGo }: { onClose: () => void; onGo: (target
 
   function follow(href: string) {
     onClose()
-    if (href.startsWith("/admin?tab=")) onGo(`tab:${href.split("=")[1]}`)
+    if (href.startsWith("/admin/overview?tab=")) onGo(`tab:${href.split("=")[1]}`)
     else router.push(href)
   }
 

@@ -51,7 +51,7 @@ export type SourceId = keyof typeof SOURCES
 
 /** Where an answer may send the admin. `needs` is the level that screen asks for. */
 export const DESTINATIONS: Record<string, { label: string; href: string; needs: "viewer" | "support" | "admin" }> = {
-  integrations: { label: "Open Integrations", href: "/admin?tab=integrations", needs: "viewer" },
+  integrations: { label: "Open Integrations", href: "/admin/overview?tab=integrations", needs: "viewer" },
   agencies: { label: "Open Agencies", href: "/admin/agencies", needs: "support" },
   users: { label: "Open Users", href: "/admin/users", needs: "support" },
   courses: { label: "Open Courses", href: "/admin/courses", needs: "admin" },
