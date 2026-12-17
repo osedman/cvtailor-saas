@@ -7686,3 +7686,41 @@ and fixed: the rights and portal doorways returned the database's error text
 to whoever held the link — now "Something went wrong" with a name/code-only
 log, and a test covers all seven unauthenticated doorways. 1,984 tests green,
 tsc and build clean.
+
+## 🧪 A test environment for both products (9 December 2026)
+
+Ose: "I want to create a test environment for all of tailr's product both
+consumer and b2b." Chosen shape: seeded personas plus a browser suite, on the
+existing staging environment. Full guide: `docs/TEST-ENVIRONMENT.md`.
+
+**Personas** (`scripts/seed-personas.mjs`, `npm run personas:seed|reset|state`):
+four accounts on the reserved domain `@e2e.tailr.test` — free consumer, pro
+consumer with career-path beta, a recruiter who owns the new fixture agency
+"Fixture Search (E2E)", and a hiring manager linked as its client contact — plus
+one open role with five requirements and no candidates. Idempotent, `--dry`,
+staging-only by allow-list with no override, agency rows stamped SEEDED FIXTURE
+with a NULL actor. Reset deletes the fixture agency and those four users only;
+verified by a reset → state → seed round trip, with Halcyon's 11 roles
+untouched afterwards. `npm run personas:link -- <persona>` prints a one-time
+sign-in link for clicking through by hand.
+
+**Browser suite** (Playwright, `e2e/`, `npm run test:e2e`): 55 tests across
+public, consumer, recruiter and hiring-manager. Sign-in mints the same link
+`request-otp` would and walks the real `/auth/confirm` page. 54 pass and 1 is
+opt-in, both against a local dev server and against the deployed staging URL.
+The opt-in test (`E2E_AI=1`) runs a real tailor and checks a `tailor_history`
+row was written; it passed on deployed staging.
+
+New dev dependency: `@playwright/test` (uses installed Chrome, no browser
+download). Guard test `lib/__tests__/seed-personas-safety.test.ts` (10 tests).
+Unit suite 1,999 green, tsc clean. No migration. Not wired into CI.
+
+Found while building it, not fixed:
+- The local `ANTHROPIC_API_KEY` in `.env.development.local` is rejected by
+  Anthropic ("invalid x-api-key"), so every AI feature returns 502 on a local
+  dev server. Deployed staging is fine.
+- `/pricing` shows "Upgrade to Pro" to a signed-in user whose `profiles.plan`
+  is already `pro`.
+
+Not covered yet: candidates and scoring, submission, interview rounds, booking,
+consent, references, handover, live-token doorways, Stripe, CV upload/export.
