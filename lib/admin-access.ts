@@ -12,13 +12,15 @@
  * `twoStep: true` additionally requires the session to have passed a second
  * factor (Supabase assurance level aal2). Every route that CHANGES something
  * for another person or tenant passes it; the setup screen is
- * /admin/two-step.
+ * /admin/two-step. The requirement is currently switched off by
+ * TWO_STEP_ENFORCED in lib/admin-roles.ts; the option stays on every route so
+ * turning it back on is one line.
  *
  * Server-only: it uses the service-role client.
  */
 import { NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
-import { isAdminRole, resolveAdminRole, roleAllows, type AdminRole } from "@/lib/admin-roles"
+import { isAdminRole, resolveAdminRole, roleAllows, TWO_STEP_ENFORCED, type AdminRole } from "@/lib/admin-roles"
 
 export interface AdminIdentity {
   userId: string
@@ -77,7 +79,7 @@ export async function requireAdmin(
   if (!admin || !roleAllows(admin.role, needed)) {
     return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) }
   }
-  if (opts.twoStep && !admin.twoStep) {
+  if (opts.twoStep && TWO_STEP_ENFORCED && !admin.twoStep) {
     return { ok: false, response: NextResponse.json(TWO_STEP_REQUIRED, { status: 403 }) }
   }
   return { ok: true, admin }

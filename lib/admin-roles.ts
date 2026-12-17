@@ -45,9 +45,24 @@ export function resolveAdminRole(
   return null
 }
 
+/**
+ * Whether admin changes require two-step verification. OFF since 7 Dec 2026:
+ * Ose asked for it to be turned off after it blocked creating an agency in
+ * both environments (nobody had finished setting it up). Admin changes are
+ * still limited by role, need a reason and are written to the activity log.
+ * Set to true to bring the requirement back — every gate, the banner and the
+ * setup screen follow this one switch.
+ */
+export const TWO_STEP_ENFORCED: boolean = false
+
 /** Roles that can change things need two-step verification to do so. */
 export function roleNeedsTwoStep(role: AdminRole): boolean {
-  return role !== "viewer"
+  return TWO_STEP_ENFORCED && role !== "viewer"
+}
+
+/** Whether this person may make changes right now. Viewers never can. */
+export function canMakeChanges(role: AdminRole, passedTwoStep: boolean): boolean {
+  return role !== "viewer" && (!roleNeedsTwoStep(role) || passedTwoStep)
 }
 
 export const MIN_REASON_LENGTH = 3

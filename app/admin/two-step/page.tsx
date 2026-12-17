@@ -121,7 +121,9 @@ function TwoStep() {
         <p className="mt-3.5 text-[12.5px] leading-[1.5] text-[#5c534c]">
           {done
             ? "This sign-in has passed the second step, so you can make changes."
-            : "Your Viewer role only reads the dashboards, so it doesn’t need a second step."}
+            : me.canWrite
+              ? "Two-step verification is not required at the moment, so you can make changes without it."
+              : "Your Viewer role only reads the dashboards, so it doesn’t need a second step."}
         </p>
         {backLink}
       </main>

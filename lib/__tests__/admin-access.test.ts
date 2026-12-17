@@ -14,6 +14,8 @@ import {
   resolveAdminRole,
   roleAllows,
   roleNeedsTwoStep,
+  canMakeChanges,
+  TWO_STEP_ENFORCED,
 } from "@/lib/admin-roles"
 
 const read = (p: string) => readFileSync(join(__dirname, "../..", p), "utf-8")
@@ -44,10 +46,26 @@ describe("role levels", () => {
     expect(isAdminRole(null)).toBe(false)
   })
 
-  it("roles that can change things need two-step; viewers do not", () => {
+  it("two-step follows the one switch; viewers never need it", () => {
     expect(roleNeedsTwoStep("viewer")).toBe(false)
-    expect(roleNeedsTwoStep("support")).toBe(true)
-    expect(roleNeedsTwoStep("admin")).toBe(true)
+    expect(roleNeedsTwoStep("support")).toBe(TWO_STEP_ENFORCED)
+    expect(roleNeedsTwoStep("admin")).toBe(TWO_STEP_ENFORCED)
+  })
+
+  // 7 Dec 2026: with the requirement off, the create-agency form was still
+  // disabled for every admin because canWrite was "needs two-step AND passed".
+  it("with two-step off, support and admin can make changes; viewers cannot", () => {
+    expect(TWO_STEP_ENFORCED).toBe(false)
+    expect(canMakeChanges("admin", false)).toBe(true)
+    expect(canMakeChanges("support", false)).toBe(true)
+    expect(canMakeChanges("viewer", false)).toBe(false)
+    expect(canMakeChanges("viewer", true)).toBe(false)
+  })
+
+  it("the gate and the shell both read the switch", () => {
+    const gate = readFileSync("lib/admin-access.ts", "utf8")
+    expect(gate).toContain("opts.twoStep && TWO_STEP_ENFORCED && !admin.twoStep")
+    expect(readFileSync("app/api/admin/me/route.ts", "utf8")).toContain("canMakeChanges(admin.role, admin.twoStep)")
   })
 })
 
