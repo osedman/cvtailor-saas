@@ -9329,3 +9329,17 @@ Ose: yes to covering Workday-style forms. The PRD gains requirement group G
 Frame 48 screen 3 shows both, the Workday card labelled as the variant for
 Workday links. The extension (to-do 6) remains the full answer for those
 forms. Still awaiting sign-off.
+
+### 18 Dec 2026 — Apply Pack: frame 48 approved; answers module and long-form fields (staging)
+
+Ose approved frame 48. Added on staging:
+- `lib/apply/answers.ts`:
+  - facts come from the profile only;
+  - equal-opportunity questions are never answered;
+  - free text is drafted with cited CV lines, which are checked against the CV;
+  - no tests yet.
+- Migration `20261218130000_apply_profile_long_forms.sql`, applied on
+  staging: the Workday-ready fields.
+
+Hand-off for the next session: `docs/NEXT-SESSION-APPLY-PACK.md`. It covers
+the routes, UI to frame 48, tests and the open decisions.
