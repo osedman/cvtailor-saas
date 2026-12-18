@@ -9316,3 +9316,16 @@ Ose: "let's start the apply pack in test and staging".
 Found: 6 tests in `email-environment-guard.test.ts` fail on staging head
 without this change. They came in with the admin-area work (#79, a separate
 session). Left for that work to fix; flagged to Ose.
+
+### 18 Dec 2026 — Apply Pack: long forms (Workday etc.) added to the PRD and frame 48
+
+Ose: yes to covering Workday-style forms. The PRD gains requirement group G
+(FR-G1–G3):
+- a "Workday-ready" set in the Apply profile, shown in Workday's page order;
+- a "Paste the form's questions" box, drafted under the same truthfulness
+  rules;
+- recognising Workday, iCIMS, Taleo and SuccessFactors from the apply link.
+
+Frame 48 screen 3 shows both, the Workday card labelled as the variant for
+Workday links. The extension (to-do 6) remains the full answer for those
+forms. Still awaiting sign-off.
