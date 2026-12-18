@@ -9343,3 +9343,20 @@ Ose approved frame 48. Added on staging:
 
 Hand-off for the next session: `docs/NEXT-SESSION-APPLY-PACK.md`. It covers
 the routes, UI to frame 48, tests and the open decisions.
+
+### 18 Dec 2026 — Apply Pack: answers tested; a citation bug fixed (staging)
+
+`lib/__tests__/apply-answers.test.ts`, 62 tests, fake drafter, no network:
+- classification, and that equal-opportunity questions, facts, contact fields
+  and file uploads never reach the model;
+- facts come from the profile only; a missing fact is `need`, never a guess;
+- an answer whose citations are not in the CV is dropped;
+- word limits, de-duplication, the standard set, pasted extra questions.
+
+Found and fixed: `draftWithClaude` ran the dash sanitiser over the cited
+lines as well as the prose. A CV line with a dash in it ("2021–2025",
+"Manager - Lumen Pay") no longer matched the CV, so the true answer it
+supported was dropped. Only the prose is tidied now.
+
+Known, not changed: an answer over its word limit is still shown as ready;
+the note gives the count ("180 of 150 words"). The pack UI should flag it.

@@ -190,7 +190,10 @@ export const draftWithClaude: Drafter = async ({ cv, job, questions }) => {
   if (response.stop_reason === "refusal") return null
   const parsed = response.parsed_output as { answers?: Array<{ index: number; answer: string; sources: string[] }> } | null
   if (!parsed?.answers) return null
-  return (sanitizeDeep(parsed) as { answers: Array<{ index: number; answer: string; sources: string[] }> }).answers
+  // Only the prose is tidied. Sources are checked character-for-character
+  // against the CV, so a source with a dash in it ("2021–2025") must stay as
+  // the model copied it or the answer it supports would be dropped.
+  return parsed.answers.map((a) => ({ index: a.index, answer: sanitizeDeep(a.answer ?? ""), sources: Array.isArray(a.sources) ? a.sources : [] }))
 }
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
