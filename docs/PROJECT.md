@@ -9396,3 +9396,17 @@ Blocked: the Figma connector hit its plan's tool-call limit, so frame 48
 could not be read. No UI was built (CLAUDE.md). The shapes of
 `education` / `languages` in the profile are provisional until the frame is
 readable.
+
+### 18 Dec 2026 — Apply Pack: the page-side build pipeline (staging, still no UI)
+
+Ose: "continue build". Frame 48 is still unreadable (Figma connector over
+its plan limit; Claude in Chrome not connected; the in-app browser is not
+signed in to Figma), so only design-independent work was done.
+- `lib/apply/run.ts` `buildPack`: the four real steps the building screen
+  shows (read, tailor, answers, assemble). The tailor and the answers run
+  side by side through the existing `/api/tailor`. 12 tests, fake fetcher.
+  - A link that can't be read returns the reader's message for the paste box.
+  - A finished pack for the same link reopens with no second tailor.
+  - Failed answers still give a pack; a failed tailor fails the build and
+    marks the pack `failed`.
+- `GET /api/apply-pack/base-cv`: the CV last tailored from, for "Change".
