@@ -81,7 +81,7 @@ function isPrivateIp(address: string): boolean {
   return true
 }
 
-async function hasOnlyPublicAddresses(hostname: string): Promise<boolean> {
+export async function hasOnlyPublicAddresses(hostname: string): Promise<boolean> {
   if (hostname === 'localhost' || isIP(hostname)) return false
   try {
     const addresses = await lookup(hostname, { all: true, verbatim: true })

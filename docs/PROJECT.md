@@ -9293,3 +9293,26 @@ The PRD lives in a Claude doc: https://claude.ai/artifact/WCWMo8vNK63eLSXFsNvdm9
 Found while writing it: `app/api/scrape-job` fetches LinkedIn's guest job
 endpoint. LinkedIn's terms forbid this, and CLAUDE.md rules it out. The PRD
 recommends removing it now (open question 1). Nothing has been built.
+
+### 18 Dec 2026 — Apply Pack phase 0 started (staging)
+
+Ose: "let's start the apply pack in test and staging".
+- **Figma frame 48** (Hiring Manager Concept file, page 03 · Consumer job
+  board) holds five screens for sign-off: start, building, the pack, Apply
+  profile, tracker card. Geist and `ns-` tokens, annotated with PRD
+  requirement numbers. **No UI is built until Ose signs off** (CLAUDE.md).
+- **Job reader** `lib/apply/job-reader.ts` (no UI). It reads Greenhouse
+  (with application questions), Lever, Ashby, SmartRecruiters and Workable
+  through their public APIs. For any other page it uses the published
+  JobPosting data, only where robots.txt allows and only from public
+  addresses. LinkedIn, Indeed and Glassdoor are never fetched. 16 tests.
+  `hasOnlyPublicAddresses` in `lib/course-validation.ts` is now exported to
+  share the SSRF guard.
+- **Migration** `20261218120000_apply_pack.sql` (`apply_profiles`,
+  `apply_packs`, `job_tracker.pack_id` / `applied_at`) is applied on
+  **staging** and checked as a signed-in user: own pack visible, another
+  user's not, anon has no access. **Not on prod.**
+
+Found: 6 tests in `email-environment-guard.test.ts` fail on staging head
+without this change. They came in with the admin-area work (#79, a separate
+session). Left for that work to fix; flagged to Ose.
