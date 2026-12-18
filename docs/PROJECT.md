@@ -9360,3 +9360,39 @@ supported was dropped. Only the prose is tidied now.
 
 Known, not changed: an answer over its word limit is still shown as ready;
 the note gives the count ("180 of 150 words"). The pack UI should flag it.
+
+### 18 Dec 2026 — Apply Pack: pipeline and routes (staging, no UI yet)
+
+Client-orchestrated, like `/tailor`. A pack counts as one tailor because the
+page calls the existing `POST /api/tailor`; nothing here duplicates it.
+- `POST /api/apply-pack` `{url}` / `{text}` / `{url, text}`: reads the job,
+  opens a pack in `building`. The same link within 30 days reopens its pack
+  (tracking parameters ignored). An unreadable or blocked link answers 422
+  with the reader's message and `fallback: "paste"`.
+- `GET /api/apply-pack`: recent packs. `GET /api/apply-pack/[id]`: one pack
+  with its tailored CV.
+- `POST /api/apply-pack/[id]/answers` `{cv}`: `buildAnswers` with the user's
+  profile; the candidate's own edits survive a rebuild.
+- `PATCH /api/apply-pack/[id]`: `{tailorHistoryId}` marks the pack `ready`
+  and adds one tracker card (`saved`, `pack_id` set); `{answer:{id,text}}`
+  marks an answer edited and names the profile field it could be saved to;
+  `{failed:true}`.
+- `POST /api/apply-pack/[id]/questions` `{text}`: pasted form questions
+  (FR-G2), drafted without re-drafting the standard set.
+- `POST /api/apply-pack/[id]/applied`: pack and card move to `applied` with
+  the date. A card already moved on to interview or offer stays put.
+- `GET` / `PUT /api/apply-profile`: only real columns, only the fields sent;
+  each fact is stamped when typed or changed.
+- Rules live in `lib/apply/pack.ts` (31 tests): link hash, long-form
+  detection (Workday, iCIMS, Taleo, SuccessFactors), the CV file name, pasted
+  questions, merging, edits, profile cleaning, the tracker card.
+- Equal-opportunity answers cannot be stored: the edit route refuses them and
+  the profile has no column for them.
+
+Checked against the deployed staging schema (columns, checks, policies), not
+mocks. **Not yet exercised signed-in end to end**: that comes with the UI.
+
+Blocked: the Figma connector hit its plan's tool-call limit, so frame 48
+could not be read. No UI was built (CLAUDE.md). The shapes of
+`education` / `languages` in the profile are provisional until the frame is
+readable.

@@ -204,7 +204,7 @@ const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
  * dropped rather than shown.
  */
 export async function buildAnswers(
-  input: { job: ReadJob; questions: JobQuestion[]; profile: ApplyProfile; cv: string; extraQuestions?: string[] },
+  input: { job: ReadJob; questions: JobQuestion[]; profile: ApplyProfile; cv: string; extraQuestions?: string[]; standard?: boolean },
   draft: Drafter = draftWithClaude
 ): Promise<PackAnswer[]> {
   const { job, profile, cv } = input
@@ -216,11 +216,14 @@ export async function buildAnswers(
     ...input.questions,
     ...(input.extraQuestions ?? []).map((label) => ({ label, kind: "long_text" })),
   ]
-  // The standard set, after the job's own questions (FR-C1).
-  for (const key of ["right_to_work", "notice_period", "salary", "relocate", "heard_from"] as FactKey[]) {
-    labels.push({ label: FACT_LABEL[key], kind: "short_text" })
+  // The standard set, after the job's own questions (FR-C1). Left out when
+  // only extra questions are being added to a pack that already has it.
+  if (input.standard !== false) {
+    for (const key of ["right_to_work", "notice_period", "salary", "relocate", "heard_from"] as FactKey[]) {
+      labels.push({ label: FACT_LABEL[key], kind: "short_text" })
+    }
+    for (const label of STANDARD_FREE(job)) labels.push({ label, kind: "long_text" })
   }
-  for (const label of STANDARD_FREE(job)) labels.push({ label, kind: "long_text" })
 
   const seenFree = new Set<string>()
   for (const q of labels) {
