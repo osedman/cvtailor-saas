@@ -41,6 +41,10 @@ interface Job {
   history_id: string | null
   match_score: number | null
   notes: NoteEntry[]
+  pack_id?: string | null
+  applied_at?: string | null
+  /** Set when an Apply Pack made this card (GET /api/tracker). */
+  pack?: { id: string; created_at: string; status: string; needs_you: number } | null
 }
 
 // ── Column config ──────────────────────────────────────────────────────
@@ -91,6 +95,9 @@ function relativeDate(iso: string) {
   if (diff < 7) return d.toLocaleDateString([], { weekday: "short" })
   return d.toLocaleDateString([], { day: "numeric", month: "short" })
 }
+
+const shortDay = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""
 
 function noteTime(iso: string) {
   return new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
@@ -538,12 +545,16 @@ function KanbanCard({
   job,
   onOpen,
   onDragStart,
+  onApplied,
 }: {
   job: Job
   onOpen: () => void
   onDragStart: (e: React.DragEvent) => void
+  onApplied: (job: Job) => void
 }) {
-  const col = COLUMNS.find(c => c.id === job.status)!
+  const pack = job.pack ?? null
+  const ready = !!pack && job.status === "saved"
+  const appliedWithPack = !!pack && job.status !== "saved"
 
   return (
     <div
@@ -591,6 +602,45 @@ function KanbanCard({
         )}
       </div>
 
+      {/* Apply Pack states (Figma frame 48, screen 5) */}
+      {pack && (
+        <div className="mt-3" onClick={e => e.stopPropagation()}>
+          <span className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full ${ready ? "bg-[#f5d9d0] text-[#b3341b]" : "bg-[#f9f6f0] text-[#1e1813]/70"}`}>
+            {ready ? "Ready to apply" : "Applied"}
+          </span>
+          <p className="text-xs text-gray-500 mt-1.5 leading-snug">
+            {ready
+              ? `Pack made ${shortDay(pack.created_at)}${pack.needs_you > 0 ? ` · ${pack.needs_you} field${pack.needs_you === 1 ? "" : "s"} need${pack.needs_you === 1 ? "s" : ""} you` : ""}`
+              : `Applied ${shortDay(job.applied_at ?? job.updated_at)} · CV and answers saved for interview prep`}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-2.5">
+            <a
+              href={`/apply/${pack.id}`}
+              className="inline-flex items-center min-h-[32px] px-3 text-xs font-semibold text-[#1e1813] bg-white border border-[#eee6da] rounded-lg hover:border-[#1e1813]/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#dc4f33] transition-colors"
+            >
+              Open pack
+            </a>
+            {ready && (
+              <button
+                type="button"
+                onClick={() => onApplied(job)}
+                className="inline-flex items-center min-h-[32px] px-3 text-xs font-semibold text-white bg-[#1e1813] rounded-lg hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dc4f33] transition-colors"
+              >
+                I&rsquo;ve applied
+              </button>
+            )}
+            {appliedWithPack && (
+              <a
+                href="/history"
+                className="inline-flex items-center min-h-[32px] px-3 text-xs font-semibold text-white bg-[#1e1813] rounded-lg hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dc4f33] transition-colors"
+              >
+                Prep for interview
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       <p className="text-[10px] text-gray-300 mt-2">{relativeDate(job.created_at)}</p>
     </div>
   )
@@ -607,9 +657,11 @@ function KanbanColumn({
   onDragOver,
   onDrop,
   isDragOver,
+  onApplied,
 }: {
   col: typeof COLUMNS[0]
   jobs: Job[]
+  onApplied: (job: Job) => void
   onAddJob: () => void
   onOpenJob: (job: Job) => void
   onDragStart: (e: React.DragEvent, jobId: string) => void
@@ -650,6 +702,7 @@ function KanbanColumn({
             job={job}
             onOpen={() => onOpenJob(job)}
             onDragStart={(e) => onDragStart(e, job.id)}
+            onApplied={onApplied}
           />
         ))}
         {jobs.length === 0 && (
@@ -715,15 +768,29 @@ export function JobTrackerBoard() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
-      setJobs(prev => prev.map(j => j.id === id ? data.job : j))
+      setJobs(prev => prev.map(j => j.id === id ? { ...data.job, pack: j.pack } : j))
     } catch {
       setJobs(prev => prev.map(j => j.id === id ? { ...j, status: job.status } : j))
       toast.error("Failed to move job")
     }
   }
 
+  // "I've applied" on a pack card: the pack route moves the card and stamps the date.
+  const handleApplied = useCallback(async (job: Job) => {
+    if (!job.pack) return
+    try {
+      const res = await fetch(`/api/apply-pack/${job.pack.id}/applied`, { method: "POST" })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "")
+      toast.success("Moved to Applied")
+      fetchJobs()
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Couldn't mark it applied")
+    }
+  }, [fetchJobs])
+
   const handleUpdate = useCallback((updated: Job) => {
-    setJobs(prev => prev.map(j => j.id === updated.id ? updated : j))
+    setJobs(prev => prev.map(j => j.id === updated.id ? { ...updated, pack: updated.pack ?? j.pack } : j))
     setOpenJob(prev => prev?.id === updated.id ? updated : prev)
   }, [])
 
@@ -769,6 +836,7 @@ export function JobTrackerBoard() {
               onDragOver={(e) => { handleDragOver(e); setDragOverCol(col.id) }}
               onDrop={handleDrop}
               isDragOver={dragOverCol === col.id}
+              onApplied={handleApplied}
             />
           ))}
         </div>

@@ -356,6 +356,67 @@
   .ns .ns-switch, .ns .ns-switch::after { transition: none; }
 }
 
+/* ── Apply Pack (frame 48, 18 Dec 2026) ───────────────────────────────────
+   Panels, pills and compact controls for /apply, the Apply profile and the
+   tracker's pack card. Same tokens, same voice; nothing here is mono. */
+.ns .ns-panel {
+  background: #fff;
+  border: 1px solid var(--ns-border);
+  border-radius: 16px;
+  padding: 24px;
+}
+.ns .ns-btn-sm { padding: 9px 13px; border-radius: 10px; font-size: 12.5px; min-height: 34px; }
+.ns .ns-btn-dark { background: var(--ns-ink); color: #fff; }
+.ns .ns-btn-dark:hover { background: #000; box-shadow: 0 4px 14px rgba(30,24,19,0.18); }
+.ns .ns-btn:focus-visible, .ns .ns-row-copy:focus-visible, .ns .ns-link:focus-visible, .ns .ns-input:focus-visible {
+  outline: 2px solid var(--ns-coral);
+  outline-offset: 2px;
+}
+.ns .ns-pill {
+  display: inline-flex; align-items: center;
+  padding: 4px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+  background: var(--ns-cream); color: var(--ns-ink-70);
+}
+.ns .ns-pill-coral { background: var(--ns-tint-2); color: var(--ns-coral-deep); }
+.ns .ns-input {
+  width: 100%;
+  background: #fff; color: var(--ns-ink);
+  border: 1px solid var(--ns-border-strong); border-radius: 10px;
+  padding: 11px 13px; font-size: 14px; line-height: 1.4;
+}
+.ns .ns-input::placeholder { color: var(--ns-ink-40); }
+.ns .ns-quiet-box { background: var(--ns-cream); border-radius: 12px; padding: 12px 14px; }
+.ns .ns-answer { background: var(--ns-cream); border-radius: 12px; padding: 14px 16px; }
+.ns .ns-answer-need { background: var(--ns-tint-1); border: 1px solid var(--ns-tint-2); }
+.ns .ns-link {
+  color: var(--ns-coral-deep); font-weight: 600; font-size: 12.5px;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+}
+.ns .ns-link:hover { text-decoration: underline; }
+.ns .ns-row-copy {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 44px; padding: 9px 0;
+  background: none; border: 0; border-top: 1px solid var(--ns-border);
+  text-align: left; cursor: pointer; color: var(--ns-ink);
+}
+.ns .ns-row-copy:hover .ns-row-copy-act { text-decoration: underline; }
+.ns .ns-row-copy-act { color: var(--ns-coral-deep); font-size: 12.5px; font-weight: 600; flex: none; }
+.ns .ns-step-dot {
+  flex: none; width: 12px; height: 12px; border-radius: 50%;
+  border: 1.5px dashed var(--ns-coral);
+}
+.ns .ns-step-dot[data-state="done"] { border-style: solid; background: var(--ns-coral); }
+.ns .ns-step-dot[data-state="running"] { border-style: solid; animation: ns-pulse 1.4s ease-out infinite; }
+.ns .ns-step-dot[data-state="failed"] { border-style: solid; border-color: var(--ns-coral-deep); background: var(--ns-tint-2); }
+@media (pointer: coarse) {
+  .ns .ns-btn-sm { min-height: 44px; }
+  .ns .ns-link { padding-block: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ns .ns-step-dot[data-state="running"] { animation: none; }
+}
+
 /* North Star modal + interactive chips */
 .ns-scrim {
   position: fixed; inset: 0; z-index: 50;

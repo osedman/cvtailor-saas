@@ -9410,3 +9410,35 @@ signed in to Figma), so only design-independent work was done.
   - Failed answers still give a pack; a failed tailor fails the build and
     marks the pack `failed`.
 - `GET /api/apply-pack/base-cv`: the CV last tailored from, for "Change".
+
+### 19 Dec 2026 — Apply Pack: the screens, built to frame 48 (staging)
+
+Ose: "continue with the build". Frame 48 read through the Figma desktop app
+(the connector is still over its plan limit).
+- `/apply`: paste a link or the description, recent packs, the building
+  screen with its four real steps. `/apply/[id]`: the pack, three columns on
+  desktop, one on mobile with the CV first.
+- Pack: CV preview in the chosen template, PDF (browser print) and Word under
+  `Firstname-Lastname-Company-Role`, the "Reads cleanly" parse check (FR-B3),
+  answers with their CV lines, needs-you answers counted at the top, paste
+  more questions, copy fields and work history read off the CV, the long-form
+  card when the apply link is Workday / iCIMS / Taleo / SuccessFactors.
+- Apply profile card in Settings; `DELETE /api/apply-profile` (immediate).
+- Tracker card: "Ready to apply" and "Applied" states with Open pack.
+- An "Apply" link in the header (not drawn in the frame; needed to reach it).
+- `lib/apply/cv-facts.ts` (9 tests): roles, copy fields, parse check.
+
+Found by rendering it: the pack screen pulled the Anthropic SDK and node
+`crypto` into the browser bundle and the page returned 500. `urlHash` moved to
+`lib/apply/url-hash.ts`; the screen no longer imports `answers.ts` values.
+
+Two places differ from the frame, on purpose, for Ose to rule on:
+- Building screen says "Keep this page open while it builds", not "You can
+  leave this page". The build runs from the page; leaving stops it.
+- "Open in editor" and "Prep for interview" go to History; there is no
+  per-pack editor or prep page yet.
+
+Measured in a browser with fixture data at 1440 and 375 wide: no horizontal
+overflow, Geist throughout, no mono, one column on mobile with the CV first.
+**Not verified:** signed-in, against real data, on staging. The PDF button
+was not exercised (it opens the print dialog).

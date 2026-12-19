@@ -5,7 +5,6 @@
  * Nothing here talks to the network or to Supabase.
  */
 
-import { createHash } from "crypto"
 import type { ApplyProfile, FactKey, PackAnswer } from "./answers"
 import type { JobQuestion, ReadJob } from "./job-reader"
 
@@ -15,24 +14,6 @@ export const MAX_PASTED_QUESTIONS = 20
 export const MAX_ANSWER_CHARS = 6_000
 export const MIN_JOB_TEXT = 80
 export const MAX_JOB_TEXT = 20_000
-
-const TRACKING = /^(utm_.*|gh_src|src|source|ref|referrer|lever-source.*|lever-origin|trk|trackingid|fbclid|gclid)$/i
-
-/**
- * One hash per job link, whatever tracking a site added to it. The query
- * string is kept (some boards name the job there) with tracking removed and
- * the rest sorted.
- */
-export function urlHash(url: URL): string {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "")
-  const path = url.pathname.replace(/\/+$/, "") || "/"
-  const query = [...url.searchParams.entries()]
-    .filter(([k]) => !TRACKING.test(k))
-    .sort(([a, av], [b, bv]) => (a === b ? av.localeCompare(bv) : a.localeCompare(b)))
-    .map(([k, v]) => `${k}=${v}`)
-    .join("&")
-  return createHash("sha256").update(`${host}${path}${query ? `?${query}` : ""}`).digest("hex")
-}
 
 export type LongForm = "Workday" | "iCIMS" | "Taleo" | "SuccessFactors"
 
@@ -306,4 +287,17 @@ export function trackerCard(
     pack_id: pack.id,
     notes: [],
   }
+}
+
+/** Facts older than this are flagged for a quick check (FR-F2). */
+export const STALE_FACT_DAYS = 90
+
+/** "Confirmed 2 Dec", or a nudge once the fact is more than 90 days old. */
+export function confirmedLabel(iso: string | undefined | null, now: Date = new Date()): { text: string; stale: boolean } | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+  const stale = now.getTime() - d.getTime() > STALE_FACT_DAYS * 86_400_000
+  return { text: stale ? `Confirmed ${day} — check it's still right` : `Confirmed ${day}`, stale }
 }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { LogOut, ChevronDown, Clock, Kanban, ShieldCheck, Settings, Target, TrendingUp } from "lucide-react"
+import { LogOut, ChevronDown, Clock, Kanban, Send, ShieldCheck, Settings, Target, TrendingUp } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { SignInModal } from "@/components/auth/sign-in-modal"
 import { isAdminViewer } from "@/lib/admin"
@@ -101,6 +101,14 @@ export function Header({ onSignInClick, onHistoryClick, enhanced = false }: Head
                     <span className="hidden sm:block">History</span>
                   </button>
                 )}
+                <Link
+                  href="/apply"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-500 hover:text-[#dc4f33] hover:bg-[#ffeae4] rounded-lg transition-colors"
+                  title="Apply Pack"
+                >
+                  <Send className="w-4 h-4" />
+                  <span className="hidden sm:block">Apply</span>
+                </Link>
                 <Link
                   href="/tracker"
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-500 hover:text-[#dc4f33] hover:bg-[#ffeae4] rounded-lg transition-colors"

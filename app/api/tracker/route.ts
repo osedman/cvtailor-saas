@@ -20,7 +20,26 @@ async function GET_handler() {
       .order('position')
 
     if (error) throw error
-    return NextResponse.json({ jobs: data ?? [] })
+
+    // Cards made by an Apply Pack carry what the card shows: when the pack
+    // was made and how many fields still need the candidate.
+    const jobs = data ?? []
+    const packIds = jobs.map((j) => j.pack_id).filter((v): v is string => typeof v === "string")
+    if (packIds.length > 0) {
+      const { data: packs } = await supabase
+        .from('apply_packs')
+        .select('id, created_at, status, answers')
+        .eq('user_id', user.id)
+        .in('id', packIds)
+      const byId = new Map((packs ?? []).map((p) => [p.id, p]))
+      for (const j of jobs) {
+        const p = j.pack_id ? byId.get(j.pack_id) : null
+        j.pack = p
+          ? { id: p.id, created_at: p.created_at, status: p.status, needs_you: Array.isArray(p.answers) ? p.answers.filter((a: { state?: string }) => a?.state !== 'ready').length : 0 }
+          : null
+      }
+    }
+    return NextResponse.json({ jobs })
   } catch (err) {
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }

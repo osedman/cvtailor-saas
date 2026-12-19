@@ -27,6 +27,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/cv-tailor/header"
+import { ApplyProfileCard } from "@/components/apply/apply-profile-card"
 import { useAuth } from "@/components/auth/auth-provider"
 import type { ConsentSubject } from "@/lib/matching/limits"
 import { errorMessage } from "@/lib/error-message"
@@ -328,6 +329,8 @@ export default function SettingsPage() {
             </section>
 
             {/* ── The record ─────────────────────────────────────── */}
+            <ApplyProfileCard />
+
             <section
               className="mt-6 rounded-xl border p-5"
               aria-labelledby="your-record-heading"

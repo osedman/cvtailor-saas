@@ -14,7 +14,8 @@ import { withTiming } from "@/lib/server-timing"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { normalizeJobUrl } from "@/lib/job-url"
 import { pastedJob, readJobLink, type ReadJob } from "@/lib/apply/job-reader"
-import { MAX_JOB_TEXT, MIN_JOB_TEXT, PACK_WINDOW_DAYS, urlHash } from "@/lib/apply/pack"
+import { MAX_JOB_TEXT, MIN_JOB_TEXT, PACK_WINDOW_DAYS } from "@/lib/apply/pack"
+import { urlHash } from "@/lib/apply/url-hash"
 import { PACK_COLUMNS, badRequest, failed, publicPack, readBody, signedIn, unauthorised, type PackRow } from "@/lib/apply/server"
 
 export const maxDuration = 30

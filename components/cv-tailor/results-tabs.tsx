@@ -27,7 +27,7 @@ import { InterviewPitches } from "./interview-pitches"
  * screen-only decoration for the Tailored CV tab — omitted by the editor and
  * by every export path, so downloaded and copied CVs are unchanged.
  */
-function FormattedCV({ text, template, annotations }: { text: string; template?: CvTemplateId; annotations?: Map<number, string> }) {
+export function FormattedCV({ text, template, annotations }: { text: string; template?: CvTemplateId; annotations?: Map<number, string> }) {
   const t = getTemplate(template)
   const lines = (text ?? "").split("\n")
 

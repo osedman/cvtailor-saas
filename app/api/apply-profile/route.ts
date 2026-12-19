@@ -3,6 +3,7 @@
  * for, exactly as the candidate typed them. One row per user.
  *
  * GET  the profile (empty defaults when there is none yet).
+ * DELETE  the whole profile, at once (FR-F3).
  * PUT  any subset of its fields. Only the fields sent are changed; each fact
  *      is stamped with the date it was last typed. Nothing is inferred, and
  *      there is nowhere to store a diversity answer.
@@ -55,5 +56,19 @@ async function PUT_handler(req: NextRequest) {
   }
 }
 
+/** FR-F3: deleting is immediate. Packs keep the answers already drafted. */
+async function DELETE_handler() {
+  try {
+    const s = await signedIn()
+    if (!s) return unauthorised()
+    const { error } = await s.supabase.from("apply_profiles").delete().eq("user_id", s.user.id)
+    if (error) throw error
+    return NextResponse.json({ profile: EMPTY, exists: false })
+  } catch (e) {
+    return failed("delete profile", e)
+  }
+}
+
 export const GET = withTiming("/api/apply-profile", "GET", GET_handler)
+export const DELETE = withTiming("/api/apply-profile", "DELETE", DELETE_handler)
 export const PUT = withTiming("/api/apply-profile", "PUT", PUT_handler)

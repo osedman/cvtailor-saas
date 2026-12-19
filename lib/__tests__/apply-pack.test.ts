@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest"
 import {
   cleanProfile,
+  confirmedLabel,
   cvFileName,
   editAnswer,
   longFormFamily,
@@ -12,8 +13,8 @@ import {
   overLimit,
   parsePastedQuestions,
   trackerCard,
-  urlHash,
 } from "../apply/pack"
+import { urlHash } from "../apply/url-hash"
 import { buildAnswers, type PackAnswer } from "../apply/answers"
 import type { ReadJob } from "../apply/job-reader"
 
@@ -243,5 +244,17 @@ describe("the tracker card a ready pack adds", () => {
   it("takes the title and company from the tailor when the advert was pasted", () => {
     const card = trackerCard({ id: "pack-2", job_url: null, job: { description: "Pasted text." } }, { ...history, match_score: null }, 0)
     expect(card).toMatchObject({ job_title: "Lead PM", company_name: "Northwind Ltd", job_url: "", match_score: null })
+  })
+})
+
+describe("when a fact was last confirmed (FR-F2)", () => {
+  const now = new Date("2026-12-18T10:00:00Z")
+  it("gives the day, and asks for a check after 90 days", () => {
+    expect(confirmedLabel("2026-12-02T09:00:00Z", now)).toEqual({ text: "Confirmed 2 Dec", stale: false })
+    expect(confirmedLabel("2026-08-14T09:00:00Z", now)).toEqual({ text: "Confirmed 14 Aug — check it's still right", stale: true })
+  })
+  it("says nothing for a fact that was never confirmed", () => {
+    expect(confirmedLabel(undefined, now)).toBeNull()
+    expect(confirmedLabel("not a date", now)).toBeNull()
   })
 })
