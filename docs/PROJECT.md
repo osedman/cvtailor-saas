@@ -753,3 +753,10 @@ a stronger signal, and safe because it only gates an offer.
 cutover) before this code.
 
 _Last updated: 27 July 2026_
+
+### 22 Dec 2026 — Results: every tab back in the row, "More" removed (production)
+
+Ose: "release that part to production now". Code only, no migration, no env
+var. `components/cv-tailor/results-tabs.tsx`: every tab shows in its original
+order; the "More" menu is gone; a narrow screen scrolls the row sideways.
+Nothing else from staging (Apply Pack stays on staging).
