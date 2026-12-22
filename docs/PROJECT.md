@@ -9461,3 +9461,15 @@ What that pack showed, fixed:
 
 Still not verified by me: the screens signed-in (no test credentials in this
 checkout), the PDF button.
+
+### 22 Dec 2026 — Results: every tab back in the row, "More" removed (staging)
+
+Ose, while testing the Apply link: "restore the initial layout and display all
+the tabs, remove the more and show everything."
+- `components/cv-tailor/results-tabs.tsx`: the tab bar shows every tab in its
+  original order (Tailored CV, Compare, Cover Letter, Interview Prep, Company,
+  Key Changes, Gaps, Follow-ups, ATS Notes). The "More" menu and its code are
+  gone. On a narrow screen the row scrolls sideways instead of wrapping, so the
+  underline stays under the active tab.
+- Measured with fixture data: 1440 wide, 8 tabs on one row, no scrolling,
+  underline exactly under the active tab; 375 wide, row scrolls, page does not.
