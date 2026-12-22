@@ -9442,3 +9442,22 @@ Measured in a browser with fixture data at 1440 and 375 wide: no horizontal
 overflow, Geist throughout, no mono, one column on mobile with the CV first.
 **Not verified:** signed-in, against real data, on staging. The PDF button
 was not exercised (it opens the print dialog).
+
+### 22 Dec 2026 — Apply Pack: first real pack on staging checked; "Add to profile" saves (staging)
+
+Ose: "continue". One real pack was built on staging on 19 Dec (rows read, no
+content): pasted description with its link kept, built in 60 seconds, status
+`ready`, tailored CV linked, tracker card `saved` with a match score, two
+free answers each citing 3 CV lines, five facts waiting on the empty profile.
+So the staging build deployed and the pipeline works end to end with real data.
+
+What that pack showed, fixed:
+- "Add to profile" on a missing fact only saved the answer to the pack, then
+  asked again. It now saves to the Apply profile in the same step, as the
+  frame says. Changing a fact that was already answered still only offers.
+- Saving a typed salary to the profile would have cleared the stored salary
+  (text sent where min/max is stored). `profilePatch` reads the yearly figures
+  as typed; with none ("Negotiable", a day rate) nothing is saved. 3 tests.
+
+Still not verified by me: the screens signed-in (no test credentials in this
+checkout), the PDF button.

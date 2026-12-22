@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest"
 import {
   cleanProfile,
   confirmedLabel,
+  profilePatch,
   cvFileName,
   editAnswer,
   longFormFamily,
@@ -256,5 +257,23 @@ describe("when a fact was last confirmed (FR-F2)", () => {
   it("says nothing for a fact that was never confirmed", () => {
     expect(confirmedLabel(undefined, now)).toBeNull()
     expect(confirmedLabel("not a date", now)).toBeNull()
+  })
+})
+
+describe("saving a fact typed on a pack to the profile", () => {
+  it("sends each fact in the shape the profile stores", () => {
+    expect(profilePatch("notice_period", " One  month ")).toEqual({ notice_period: "One month" })
+    expect(profilePatch("right_to_work", "Yes, British citizen")).toEqual({ right_to_work: { answer: "Yes, British citizen" } })
+  })
+  it("reads a yearly salary as typed, never as free text that would wipe the stored one", () => {
+    expect(profilePatch("salary", "£68,000 – £72,000")).toEqual({ salary: { min: 68000, max: 72000, currency: "GBP" } })
+    expect(profilePatch("salary", "around 70k")).toEqual({ salary: { min: 70000, currency: "GBP" } })
+    expect(profilePatch("salary", "€65 000")).toEqual({ salary: { min: 65000, currency: "EUR" } })
+  })
+  it("saves nothing when there is no yearly figure to store", () => {
+    expect(profilePatch("salary", "Negotiable")).toBeNull()
+    expect(profilePatch("salary", "£450 a day")).toBeNull()
+    expect(profilePatch("notice_period", "  ")).toBeNull()
+    expect(profilePatch(undefined, "x")).toBeNull()
   })
 })

@@ -14,9 +14,9 @@ import { toast } from "sonner"
 import { FormattedCV } from "@/components/cv-tailor/results-tabs"
 import { useCvTemplate } from "@/hooks/use-cv-template"
 import { buildCvHtml, downloadWordDoc } from "@/lib/word"
-import type { FactKey, PackAnswer } from "@/lib/apply/answers"
+import type { PackAnswer } from "@/lib/apply/answers"
 import { parseCheck, readCvFacts } from "@/lib/apply/cv-facts"
-import { cvFileName, longFormFamily, overLimit } from "@/lib/apply/pack"
+import { cvFileName, longFormFamily, overLimit, profilePatch } from "@/lib/apply/pack"
 import type { ClientPack } from "@/lib/apply/run"
 import { formatDayShort } from "@/lib/format-date"
 import { printCvAsPdf } from "./print-cv"
@@ -55,7 +55,7 @@ function AnswerCard({ a, packId, onChange }: { a: PackAnswer; packId: string; on
   const [draft, setDraft] = useState(a.answer)
   const [saving, setSaving] = useState(false)
   const [showSources, setShowSources] = useState(false)
-  const [offer, setOffer] = useState<FactKey | null>(null)
+  const [offer, setOffer] = useState<Record<string, unknown> | null>(null)
   const needs = a.state !== "ready"
   const over = overLimit(a)
 
@@ -64,16 +64,20 @@ function AnswerCard({ a, packId, onChange }: { a: PackAnswer; packId: string; on
     const r = await send(`/api/apply-pack/${packId}`, "PATCH", { answer: { id: a.id, text: draft } })
     setSaving(false)
     if (!r.ok) { toast.error(errorOf(r.data)); return }
-    onChange(r.data.answer as PackAnswer)
-    setOffer((r.data.saveToProfile as FactKey | null) ?? null)
+    const saved = r.data.answer as PackAnswer
+    onChange(saved)
     setEditing(false)
+    const patch = r.data.saveToProfile ? profilePatch(saved.key, saved.answer) : null
+    if (!patch) { setOffer(null); return }
+    // "Add to profile" on a fact the profile lacks saves it there; changing a
+    // fact that was already answered only offers to.
+    if (needs) await saveToProfile(patch)
+    else setOffer(patch)
   }
 
-  const saveToProfile = async () => {
-    if (!offer) return
-    const value = offer === "right_to_work" ? { answer: a.answer } : a.answer
-    const r = await send("/api/apply-profile", "PUT", { [offer]: value })
-    if (!r.ok) { toast.error(errorOf(r.data)); return }
+  const saveToProfile = async (patch: Record<string, unknown>) => {
+    const r = await send("/api/apply-profile", "PUT", patch)
+    if (!r.ok) { toast.error(errorOf(r.data)); setOffer(patch); return }
     toast.success("Saved to your Apply profile")
     setOffer(null)
   }
@@ -148,7 +152,7 @@ function AnswerCard({ a, packId, onChange }: { a: PackAnswer; packId: string; on
       {offer && !editing && (
         <p className="t-small mt-2">
           Use this for every pack?{" "}
-          <button type="button" className="ns-link" onClick={() => void saveToProfile()}>Save to my Apply profile</button>
+          <button type="button" className="ns-link" onClick={() => void saveToProfile(offer)}>Save to my Apply profile</button>
         </p>
       )}
     </li>

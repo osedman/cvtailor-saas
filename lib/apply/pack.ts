@@ -301,3 +301,24 @@ export function confirmedLabel(iso: string | undefined | null, now: Date = new D
   const stale = now.getTime() - d.getTime() > STALE_FACT_DAYS * 86_400_000
   return { text: stale ? `Confirmed ${day} — check it's still right` : `Confirmed ${day}`, stale }
 }
+
+/**
+ * What to send to the Apply profile when a fact typed on a pack is saved for
+ * every pack. Null when the text cannot be stored as that fact as written
+ * (a salary with no yearly figure in it): the answer then stays on the pack.
+ */
+export function profilePatch(key: FactKey | undefined, text: string): Record<string, unknown> | null {
+  const value = text.replace(/\s+/g, " ").trim()
+  if (!key || !value) return null
+  if (key === "right_to_work") return { right_to_work: { answer: value } }
+  if (key === "salary") {
+    const amounts = [...value.matchAll(/(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)\s*(k\b)?/gi)]
+      .map((m) => Math.round(Number(m[1].replace(/[,\s]/g, "")) * (m[2] ? 1000 : 1)))
+      .filter((n) => n >= 10_000 && n <= 10_000_000)
+    if (amounts.length === 0 || amounts.length > 2) return null
+    const currency = /€|eur/i.test(value) ? "EUR" : /\$|usd/i.test(value) ? "USD" : "GBP"
+    const [min, max] = [Math.min(...amounts), Math.max(...amounts)]
+    return { salary: max > min ? { min, max, currency } : { min, currency } }
+  }
+  return { [key]: value }
+}
