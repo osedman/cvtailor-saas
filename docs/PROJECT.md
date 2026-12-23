@@ -9473,3 +9473,15 @@ the tabs, remove the more and show everything."
   underline stays under the active tab.
 - Measured with fixture data: 1440 wide, 8 tabs on one row, no scrolling,
   underline exactly under the active tab; 375 wide, row scrolls, page does not.
+
+### 23 Dec 2026 — LinkedIn fetch removed; Apply Pack is free
+
+- Ose's calls on open decisions 1 and 2.
+- `app/api/scrape-job/route.ts`: the LinkedIn guest-API fetch is gone. LinkedIn
+  and lnkd.in links now get a 422 asking for a paste, and are not passed to
+  the Jina reader either (that would still be fetching LinkedIn). The Apply
+  Pack reader's block list gains lnkd.in.
+- Apply Pack is free: no code change needed. Tailoring has no paywall, only
+  the shared abuse rate limits; `tailors_used` is a metric, not a quota.
+- Test: `lib/__tests__/scrape-job-linkedin.test.ts` (no fetch made for any
+  LinkedIn shape; other pages still read). Staging only.

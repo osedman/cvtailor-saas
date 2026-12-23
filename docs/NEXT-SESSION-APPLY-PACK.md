@@ -92,8 +92,8 @@ The candidate applies on the employer's site themselves; **Tailr never submits**
 
 ## Open decisions (ask Ose; don't guess)
 
-1. Remove the existing LinkedIn guest fetch in `app/api/scrape-job/route.ts`? It breaks LinkedIn's terms; the PRD recommends yes.
-2. Is the Apply Pack free (counting as one tailor), or a paid feature?
+1. ~~Remove the LinkedIn guest fetch?~~ **Decided 23 Dec: removed.** `/api/scrape-job` now refuses LinkedIn and lnkd.in links (422, "paste the description") and never sends them to the reader service either.
+2. ~~Free or paid?~~ **Decided 23 Dec: free.** Same as tailoring: no paywall, only the shared `ai`/`tailor` rate limits. A pack's tailor still adds to `tailors_used` (a usage metric, not a quota).
 3. Right-to-work wording: UK only, or UK and EU?
 4. Should "why this company" use `/api/company-analysis` (one more call, about 10 s)?
 5. Beta group: the existing consumer users, or a waitlist?

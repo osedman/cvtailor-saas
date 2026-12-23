@@ -6,66 +6,15 @@ import { checkPublicToolLimit } from "@/lib/public-tool-limit"
 
 export const maxDuration = 30
 
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
-
-/** Strip HTML tags and decode common entities into readable plain text */
-function htmlToText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '• ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-/** Extract a LinkedIn job ID from any of the URL shapes LinkedIn uses */
-function linkedInJobId(url: URL): string | null {
-  // https://www.linkedin.com/jobs/view/4012345678/
-  const viewMatch = url.pathname.match(/\/jobs\/view\/(\d+)/)
-  if (viewMatch) return viewMatch[1]
-  // https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678
-  // https://www.linkedin.com/jobs/search/?currentJobId=4012345678&...
-  const param = url.searchParams.get('currentJobId')
-  if (param && /^\d+$/.test(param)) return param
-  return null
-}
-
 /**
- * Fetch a LinkedIn job via the public guest API — works without login,
- * unlike the job page itself which is often login-walled.
+ * LinkedIn's terms forbid automated fetching of its pages, so a LinkedIn link
+ * is never fetched: not directly, and not through a reader service either.
+ * The user is asked to paste the description instead. (Removed 23 Dec 2026;
+ * this route used to call LinkedIn's guest job API.)
  */
-async function scrapeLinkedIn(jobId: string): Promise<string | null> {
-  const res = await fetch(
-    `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId}`,
-    {
-      headers: { 'User-Agent': UA, 'Accept-Language': 'en' },
-      signal: AbortSignal.timeout(15_000),
-    }
-  )
-  if (!res.ok) return null
-  const html = await res.text()
-
-  const pick = (re: RegExp) => html.match(re)?.[1]?.trim() ?? ''
-
-  const title = htmlToText(pick(/<h2[^>]*top-card-layout__title[^>]*>([\s\S]*?)<\/h2>/))
-  const company = htmlToText(pick(/<a[^>]*topcard__org-name-link[^>]*>([\s\S]*?)<\/a>/))
-  const location = htmlToText(pick(/<span[^>]*topcard__flavor--bullet[^>]*>([\s\S]*?)<\/span>/))
-  const descriptionHtml = pick(/<div[^>]*description__text[^>]*>([\s\S]*?)<\/div>\s*<\/section>/)
-    || pick(/<div[^>]*show-more-less-html__markup[^>]*>([\s\S]*?)<\/div>/)
-  const description = htmlToText(descriptionHtml)
-
-  if (!description || description.length < 100) return null
-
-  const header = [title, company, location].filter(Boolean).join('\n')
-  return header ? `${header}\n\n${description}` : description
-}
+const LINKEDIN_HOST = /(^|\.)(linkedin\.com|lnkd\.in)$/i
+const LINKEDIN_MESSAGE =
+  "We can't read LinkedIn links: LinkedIn doesn't allow it. Open the job on LinkedIn, copy the description and paste it here."
 
 /** Generic fallback — Jina AI Reader strips nav/ads from most job boards */
 async function scrapeGeneric(url: URL): Promise<string | null> {
@@ -93,20 +42,11 @@ async function POST_handler(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid URL' }, { status: 400 })
     }
 
-    let text: string | null = null
-
-    // LinkedIn: use the guest API first — survives the login wall
-    if (/(^|\.)linkedin\.com$/.test(parsedUrl.hostname)) {
-      const jobId = linkedInJobId(parsedUrl)
-      if (jobId) {
-        text = await scrapeLinkedIn(jobId)
-      }
+    if (LINKEDIN_HOST.test(parsedUrl.hostname)) {
+      return NextResponse.json({ error: LINKEDIN_MESSAGE, linkedin: true }, { status: 422 })
     }
 
-    // Everything else (or LinkedIn fallback): Jina Reader
-    if (!text) {
-      text = await scrapeGeneric(parsedUrl)
-    }
+    let text = await scrapeGeneric(parsedUrl)
 
     if (!text) {
       return NextResponse.json(

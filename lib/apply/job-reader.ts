@@ -47,7 +47,7 @@ export type ReadOutcome =
 const TIMEOUT_MS = 10_000
 
 /** Hosts whose terms forbid automated access. Matched on the registrable end. */
-const BLOCKED = ["linkedin.com", "indeed.com", "indeed.co.uk", "glassdoor.com", "glassdoor.co.uk"]
+const BLOCKED = ["linkedin.com", "lnkd.in", "indeed.com", "indeed.co.uk", "glassdoor.com", "glassdoor.co.uk"]
 
 export function isBlockedHost(hostname: string): boolean {
   const h = hostname.toLowerCase()
