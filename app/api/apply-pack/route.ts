@@ -2,8 +2,8 @@
  * Apply Pack: start a pack, list recent packs (PRD FR-A1–A6).
  *
  * POST { url } | { text } | { url, text }
- *   Reads the job (public board APIs or published JobPosting data; never a
- *   site whose terms forbid it), and opens a pack in `building`. The same
+ *   Reads the job (public board APIs, published JobPosting data, or the
+ *   page's own text where robots.txt allows; never a site whose terms forbid it), and opens a pack in `building`. The same
  *   link within 30 days reopens the pack it already made. A link that can't
  *   be read answers 422 with the reader's own message and `fallback: "paste"`,
  *   so the page can ask for the description instead; sending { url, text }
@@ -90,19 +90,24 @@ async function POST_handler(req: NextRequest) {
       job = { ...outcome.job, description: outcome.job.description.slice(0, MAX_JOB_TEXT) }
     }
 
-    const { data: row, error } = await s.supabase
-      .from("apply_packs")
-      .insert({
-        user_id: s.user.id,
-        job_url: url ? url.toString().slice(0, 500) : null,
-        url_hash: hash,
-        read_source: job.source,
-        job,
-        questions: job.questions,
-        status: "building",
-      })
-      .select(PACK_COLUMNS)
-      .single()
+    const insert = (readSource: string) =>
+      s.supabase
+        .from("apply_packs")
+        .insert({
+          user_id: s.user.id,
+          job_url: url ? url.toString().slice(0, 500) : null,
+          url_hash: hash,
+          read_source: readSource,
+          job,
+          questions: job.questions,
+          status: "building",
+        })
+        .select(PACK_COLUMNS)
+        .single()
+    let { data: row, error } = await insert(job.source)
+    // Until migration 20261222120000 has run, the column refuses "page_text"
+    // (check violation 23514). The pack is still made; `job.source` keeps the truth.
+    if (error?.code === "23514" && job.source === "page_text") ({ data: row, error } = await insert("jobposting"))
     if (error) throw error
     return NextResponse.json({ pack: publicPack(row as PackRow), existing: false })
   } catch (e) {

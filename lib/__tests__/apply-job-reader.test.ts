@@ -6,6 +6,8 @@
  *   - Known job boards are read through their own public APIs.
  *   - Any other page is read only from its published JobPosting data, and
  *     only where robots.txt allows a general crawler.
+ *   - A page with no JobPosting is read from its own text, under the same
+ *     rules; a redirect is followed only to a host those rules allow.
  *   - Private addresses are never fetched.
  */
 import { describe, it, expect, vi } from "vitest"
@@ -20,13 +22,15 @@ import {
 
 const LONG = "Own the product roadmap for patient records. Work with clinicians and engineers. ".repeat(3)
 
-function fakeFetch(routes: Record<string, { status?: number; json?: unknown; text?: string }>) {
+function fakeFetch(routes: Record<string, { status?: number; json?: unknown; text?: string; headers?: Record<string, string> }>) {
   const calls: string[] = []
   const fetcher: Fetcher = async (url) => {
     calls.push(url)
     const r = routes[url]
     if (!r) return new Response("not found", { status: 404 })
-    return new Response(r.json !== undefined ? JSON.stringify(r.json) : (r.text ?? ""), { status: r.status ?? 200 })
+    const status = r.status ?? 200
+    const body = status >= 300 && status < 400 ? null : r.json !== undefined ? JSON.stringify(r.json) : (r.text ?? "")
+    return new Response(body, { status, headers: r.headers })
   }
   return { fetcher, calls }
 }
@@ -152,6 +156,117 @@ describe("other pages: published JobPosting data, where robots allow", () => {
     const { fetcher } = fakeFetch({ "https://example.org/robots.txt": { text: "" }, "https://example.org/job": { text: "<html>no data</html>" } })
     const out = await readJobLink("https://example.org/job", { fetcher, checkHost: publicHost })
     expect(out).toMatchObject({ ok: false, reason: "not_readable" })
+  })
+})
+
+describe("other pages: the page's own text, when it publishes no JobPosting", () => {
+  const advert = `<p>We are hiring a Product Owner to join the records team.</p><h2>Responsibilities</h2><ul><li>${LONG}</li><li>${LONG}</li></ul><h2>Requirements</h2><p>Five years&#8217; experience &amp; strong skills.</p>`
+  const page = `<html><head><title>Product Owner | Meridian careers</title><meta property="og:title" content="Product Owner"><meta property="og:site_name" content="Meridian Health">
+    <script>window.secret = "do not read"</script><style>.x{color:red}</style></head>
+    <body><nav><a href="/">Home</a> All jobs</nav><header>Cookie settings</header><main><h1>Product Owner</h1>${advert}</main><footer>Privacy policy</footer></body></html>`
+  const robots = { text: "User-agent: *\nDisallow: /admin\n" }
+
+  it("reads the advert, leaves out scripts and the site's furniture, and does not guess the title or company", async () => {
+    const { fetcher } = fakeFetch({ "https://careers.meridian.example/robots.txt": robots, "https://careers.meridian.example/jobs/po": { text: page } })
+    const out = await readJobLink("https://careers.meridian.example/jobs/po", { fetcher, checkHost: publicHost })
+    expect(out.ok && out.job).toMatchObject({ source: "page_text", title: "", company: "", applyUrl: "https://careers.meridian.example/jobs/po" })
+    const text = out.ok ? out.job.description : ""
+    expect(text).toContain("Responsibilities")
+    expect(text).toContain("Five years\u2019 experience & strong skills.")
+    for (const noise of ["do not read", "color:red", "All jobs", "Cookie settings", "Privacy policy"]) expect(text).not.toContain(noise)
+  })
+
+  it("still obeys robots.txt", async () => {
+    const { fetcher, calls } = fakeFetch({ "https://careers.meridian.example/robots.txt": { text: "User-agent: *\nDisallow: /jobs\n" }, "https://careers.meridian.example/jobs/po": { text: page } })
+    const out = await readJobLink("https://careers.meridian.example/jobs/po", { fetcher, checkHost: publicHost })
+    expect(out).toMatchObject({ ok: false, reason: "not_readable" })
+    expect(calls).not.toContain("https://careers.meridian.example/jobs/po")
+  })
+
+  it("asks for a paste when the page is a shell that draws itself in the browser", async () => {
+    const { fetcher } = fakeFetch({ "https://spa.example/robots.txt": { text: "" }, "https://spa.example/job/1": { text: `<html><body><div id="root"></div><script>${"x".repeat(5000)}</script></body></html>` } })
+    expect(await readJobLink("https://spa.example/job/1", { fetcher, checkHost: publicHost })).toMatchObject({ ok: false, reason: "not_readable" })
+  })
+
+  it("asks for a paste when the page is long but is not an advert", async () => {
+    const wall = `<html><body><main>${"Sign in to continue. Enter the code we sent to your phone. ".repeat(20)}</main></body></html>`
+    const { fetcher } = fakeFetch({ "https://wall.example/robots.txt": { text: "" }, "https://wall.example/job/1": { text: wall } })
+    expect(await readJobLink("https://wall.example/job/1", { fetcher, checkHost: publicHost })).toMatchObject({ ok: false, reason: "not_readable" })
+  })
+
+  it("does not read a file that is not a web page", async () => {
+    const { fetcher } = fakeFetch({ "https://files.example/robots.txt": { text: "" }, "https://files.example/job.pdf": { text: page, headers: { "content-type": "application/pdf" } } })
+    expect(await readJobLink("https://files.example/job.pdf", { fetcher, checkHost: publicHost })).toMatchObject({ ok: false, reason: "not_readable" })
+  })
+
+  it("uses the page text when the JobPosting has no real description, keeping its title and company", async () => {
+    const thin = `<html><head><script type="application/ld+json">${JSON.stringify({ "@type": "JobPosting", title: "Senior Product Owner", description: "See below.", hiringOrganization: { name: "Meridian Ltd" } })}</script></head><body><article>${advert}</article></body></html>`
+    const { fetcher } = fakeFetch({ "https://careers.meridian.example/robots.txt": robots, "https://careers.meridian.example/jobs/po": { text: thin } })
+    const out = await readJobLink("https://careers.meridian.example/jobs/po", { fetcher, checkHost: publicHost })
+    expect(out.ok && out.job).toMatchObject({ source: "page_text", title: "Senior Product Owner", company: "Meridian Ltd" })
+  })
+})
+
+describe("redirects", () => {
+  const advert = `<main><h1>Product Owner</h1><p>Responsibilities and requirements for the role.</p><p>${LONG.repeat(3)}</p></main>`
+
+  it("follows a redirect to another allowed host, checking that host's robots.txt too", async () => {
+    const { fetcher, calls } = fakeFetch({
+      "https://short.example/robots.txt": { text: "" },
+      "https://short.example/j/1": { status: 302, headers: { location: "https://careers.meridian.example/jobs/po" } },
+      "https://careers.meridian.example/robots.txt": { text: "" },
+      "https://careers.meridian.example/jobs/po": { text: advert },
+    })
+    const out = await readJobLink("https://short.example/j/1", { fetcher, checkHost: publicHost })
+    expect(out.ok && out.job).toMatchObject({ source: "page_text", applyUrl: "https://short.example/j/1" })
+    expect(calls).toContain("https://careers.meridian.example/robots.txt")
+  })
+
+  it("follows a relative redirect", async () => {
+    const { fetcher } = fakeFetch({
+      "https://careers.meridian.example/robots.txt": { text: "" },
+      "https://careers.meridian.example/jobs/po": { status: 301, headers: { location: "/jobs/po/" } },
+      "https://careers.meridian.example/jobs/po/": { text: advert },
+    })
+    expect((await readJobLink("https://careers.meridian.example/jobs/po", { fetcher, checkHost: publicHost })).ok).toBe(true)
+  })
+
+  it("never follows a redirect to a site whose terms forbid reading", async () => {
+    const { fetcher, calls } = fakeFetch({
+      "https://short.example/robots.txt": { text: "" },
+      "https://short.example/j/1": { status: 302, headers: { location: "https://www.linkedin.com/jobs/view/1" } },
+      "https://www.linkedin.com/jobs/view/1": { text: advert },
+    })
+    expect(await readJobLink("https://short.example/j/1", { fetcher, checkHost: publicHost })).toMatchObject({ ok: false, reason: "not_readable" })
+    expect(calls.some((c) => c.includes("linkedin.com"))).toBe(false)
+  })
+
+  it("never follows a redirect to a private address", async () => {
+    const { fetcher, calls } = fakeFetch({
+      "https://short.example/robots.txt": { text: "" },
+      "https://short.example/j/1": { status: 302, headers: { location: "https://intranet.example/hr" } },
+      "https://intranet.example/hr": { text: advert },
+    })
+    const checkHost = async (h: string) => h !== "intranet.example"
+    expect((await readJobLink("https://short.example/j/1", { fetcher, checkHost })).ok).toBe(false)
+    expect(calls.some((c) => c.includes("intranet.example"))).toBe(false)
+  })
+
+  it("does not follow a redirect the next host's robots.txt disallows", async () => {
+    const { fetcher, calls } = fakeFetch({
+      "https://short.example/robots.txt": { text: "" },
+      "https://short.example/j/1": { status: 302, headers: { location: "https://careers.meridian.example/jobs/po" } },
+      "https://careers.meridian.example/robots.txt": { text: "User-agent: *\nDisallow: /\n" },
+      "https://careers.meridian.example/jobs/po": { text: advert },
+    })
+    expect((await readJobLink("https://short.example/j/1", { fetcher, checkHost: publicHost })).ok).toBe(false)
+    expect(calls).not.toContain("https://careers.meridian.example/jobs/po")
+  })
+
+  it("gives up after three redirects", async () => {
+    const hop = (n: number) => ({ status: 302, headers: { location: `https://loop.example/${n}` } })
+    const { fetcher } = fakeFetch({ "https://loop.example/robots.txt": { text: "" }, "https://loop.example/0": hop(1), "https://loop.example/1": hop(2), "https://loop.example/2": hop(3), "https://loop.example/3": hop(4), "https://loop.example/4": { text: advert } })
+    expect((await readJobLink("https://loop.example/0", { fetcher, checkHost: publicHost })).ok).toBe(false)
   })
 })
 
