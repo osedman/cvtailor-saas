@@ -5,22 +5,25 @@
  *   1. The job board's own public API — Greenhouse, Lever, Ashby,
  *      SmartRecruiters, Workable. These exist so third parties can show the
  *      jobs, and Greenhouse's also returns the application questions.
- *   2. Any other page: the schema.org JobPosting data it publishes for search
- *      engines, fetched only where robots.txt lets a general crawler read it.
+ *   2. Any other page, fetched only where robots.txt lets a general crawler
+ *      read it: the schema.org JobPosting data it publishes for search
+ *      engines; failing that, the page's own readable text (22 Dec 2026).
  *   3. Otherwise: ask the candidate to paste the description.
  *
  * NEVER FETCHED: LinkedIn, Indeed, Glassdoor. Their terms forbid automated
  * access, and CLAUDE.md says we don't ship what they forbid. The answer for
  * those links is "paste the description", with the reason in one line.
  *
- * Outbound fetches go only to public addresses (no SSRF into our own network),
- * time out at 10 s each, and never follow a redirect to a blocked host.
+ * Outbound fetches go only to public addresses (no SSRF into our own network)
+ * and time out at 10 s each. A redirect is followed by hand, at most three
+ * times, and every hop is held to the same rules as the first link: not a
+ * blocked site, a public address, and allowed by that host's robots.txt.
  */
 
 import { hasOnlyPublicAddresses } from "@/lib/course-validation"
 import { normalizeJobUrl } from "@/lib/job-url"
 
-export type ReadSource = "board_api" | "jobposting" | "pasted"
+export type ReadSource = "board_api" | "jobposting" | "page_text" | "pasted"
 
 export interface JobQuestion {
   label: string
@@ -45,6 +48,7 @@ export type ReadOutcome =
   | { ok: false; reason: "blocked_site" | "invalid_url" | "not_readable"; message: string }
 
 const TIMEOUT_MS = 10_000
+const MIN_DESCRIPTION = 80
 
 /** Hosts whose terms forbid automated access. Matched on the registrable end. */
 const BLOCKED = ["linkedin.com", "lnkd.in", "indeed.com", "indeed.co.uk", "glassdoor.com", "glassdoor.co.uk"]
@@ -67,9 +71,16 @@ export function htmlToText(html: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&#x27;|&#39;|&apos;/g, "'")
     .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => codePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => codePoint(parseInt(n, 16)))
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
+}
+
+function codePoint(n: number): string {
+  if (n === 160) return " "
+  try { return n > 31 && n <= 0x10ffff ? String.fromCodePoint(n) : "" } catch { return "" }
 }
 
 /** Greenhouse escapes its HTML once more inside JSON. */
@@ -256,25 +267,90 @@ export function extractJobPosting(html: string): Record<string, unknown> | null 
   return null
 }
 
-async function readJobPosting(fetcher: Fetcher, url: URL, checkHost: (h: string) => Promise<boolean>): Promise<ReadJob | null> {
-  if (!(await checkHost(url.hostname))) return null
-  try {
+const MAX_HOPS = 3
+const MAX_HTML = 2_000_000
+/** Below this a page is a shell that draws itself in the browser, not an advert. */
+export const MIN_PAGE_TEXT = 400
+
+/** Words a job advert uses. Two different ones, or the page is something else (a login wall, an error). */
+const JOB_WORDS = [/responsibilit/i, /requirement/i, /experience/i, /\bskills?\b/i, /qualif/i, /\bsalary\b/i, /\bapply\b/i, /\brole\b/i, /\bteam\b/i, /\bcandidate/i]
+
+function looksLikeJob(text: string): boolean {
+  return JOB_WORDS.filter((w) => w.test(text)).length >= 2
+}
+
+/**
+ * A page's own readable text, for a job page that publishes no JobPosting
+ * data. Scripts, styles and the site's furniture (navigation, header, footer,
+ * forms) go; the main or article region is used where the page marks one.
+ * It does not guess the title or company: a site's name is often the job
+ * board's, not the employer's. Those come from the tailor's reading of the
+ * advert, as they do for a pasted description.
+ */
+export function extractPageText(html: string): string {
+  const body = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style|noscript|svg|template|iframe|nav|header|footer|aside|form|select|button)\b[\s\S]*?<\/\1>/gi, " ")
+  const region = (tag: string) => htmlToText(body.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*)<\\/${tag}>`, "i"))?.[1] ?? "")
+  const whole = htmlToText(body.replace(/<head\b[\s\S]*?<\/head>/i, ""))
+  const text = [region("main"), region("article")].find((t) => t.length >= MIN_PAGE_TEXT) ?? whole
+  return text.replace(/[ \t]{2,}/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
+}
+
+/**
+ * Fetch one page's HTML. Each hop (the link, then up to three redirects) must
+ * be a public, unblocked host whose robots.txt lets a general crawler in.
+ */
+async function fetchPage(fetcher: Fetcher, start: URL, checkHost: (h: string) => Promise<boolean>): Promise<{ html: string; url: URL } | null> {
+  let url = start
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    if (isBlockedHost(url.hostname)) return null
+    if (!(await checkHost(url.hostname))) return null
     const robotsRes = await fetcher(`${url.origin}/robots.txt`, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" })
     if (robotsRes.status >= 500) return null
     if (robotsRes.ok && !robotsAllows(await robotsRes.text(), url.pathname)) return null
     const res = await fetcher(url.toString(), { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "manual" })
+    if (res.status >= 300 && res.status < 400) {
+      const to = res.headers.get("location")
+      if (!to) return null
+      try { url = new URL(to, url) } catch { return null }
+      continue
+    }
     if (!res.ok) return null
-    const posting = extractJobPosting(await res.text())
-    if (!posting || !str(posting.title)) return null
-    const org = posting.hiringOrganization as { name?: unknown } | undefined
-    const place = (Array.isArray(posting.jobLocation) ? posting.jobLocation[0] : posting.jobLocation) as
+    const type = res.headers.get("content-type") ?? ""
+    if (type && !/html|text\/plain/i.test(type)) return null
+    return { html: (await res.text()).slice(0, MAX_HTML), url }
+  }
+  return null
+}
+
+async function readPage(fetcher: Fetcher, start: URL, checkHost: (h: string) => Promise<boolean>): Promise<ReadJob | null> {
+  try {
+    const page = await fetchPage(fetcher, start, checkHost)
+    if (!page) return null
+    const posting = extractJobPosting(page.html)
+    const org = posting?.hiringOrganization as { name?: unknown } | undefined
+    const place = (Array.isArray(posting?.jobLocation) ? posting?.jobLocation[0] : posting?.jobLocation) as
       | { address?: { addressLocality?: unknown; addressCountry?: unknown } } | undefined
+    const location = [str(place?.address?.addressLocality), str(place?.address?.addressCountry)].filter(Boolean).join(", ")
+    const published = htmlToText(str(posting?.description))
+    if (posting && str(posting.title) && published.length >= MIN_DESCRIPTION) {
+      return {
+        source: "jobposting", board: null,
+        title: str(posting.title), company: str(org?.name), location,
+        description: published, questions: [],
+        applyUrl: str(posting.url) || start.toString(),
+      }
+    }
+    // No usable JobPosting: the page's own text, if it reads like an advert.
+    const text = extractPageText(page.html)
+    if (text.length < MIN_PAGE_TEXT || !looksLikeJob(text)) return null
     return {
-      source: "jobposting", board: null,
-      title: str(posting.title), company: str(org?.name),
-      location: [str(place?.address?.addressLocality), str(place?.address?.addressCountry)].filter(Boolean).join(", "),
-      description: htmlToText(str(posting.description)), questions: [],
-      applyUrl: str(posting.url) || url.toString(),
+      source: "page_text", board: null,
+      title: str(posting?.title), company: str(org?.name), location,
+      description: text, questions: [],
+      applyUrl: start.toString(),
     }
   } catch {
     return null
@@ -299,7 +375,7 @@ export async function readJobLink(
     return { ok: false, reason: "blocked_site", message: "This site's terms don't allow us to read its pages. Paste the job description instead; it takes the same time." }
   }
   const board = detectBoard(url)
-  const job = board ? await readBoard(fetcher, board, url) : await readJobPosting(fetcher, url, checkHost)
-  if (job && job.description.length >= 80) return { ok: true, job }
+  const job = board ? await readBoard(fetcher, board, url) : await readPage(fetcher, url, checkHost)
+  if (job && job.description.length >= MIN_DESCRIPTION) return { ok: true, job }
   return { ok: false, reason: "not_readable", message: "We couldn't read this page. Paste the job description instead." }
 }

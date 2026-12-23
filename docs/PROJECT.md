@@ -9474,6 +9474,21 @@ the tabs, remove the more and show everything."
 - Measured with fixture data: 1440 wide, 8 tabs on one row, no scrolling,
   underline exactly under the active tab; 375 wide, row scrolls, page does not.
 
+### 23 Dec 2026 — Apply Pack: a job page with no JobPosting data is read from its own text (staging)
+
+Ose: "build the plain-text fallback for other links". `lib/apply/job-reader.ts`:
+a page that publishes no usable JobPosting is now read from its own text
+(scripts, navigation, header, footer and forms removed; main/article region
+preferred), under the same rules as before — public address, robots.txt, never
+LinkedIn/Indeed/Glassdoor. Redirects are followed by hand, at most three, each
+hop held to those rules. Title and company are not guessed from the page; the
+tailor fills them, as for a pasted advert. A page that draws itself in the
+browser, a login wall or a PDF still asks for a paste.
+
+**Migration (staging, then prod with the Apply Pack):**
+`supabase/migrations/20261222120000_apply_pack_page_text.sql` adds `page_text`
+to the `read_source` check. Until it runs the pack is still made and the column
+records `jobposting`.
 ### 23 Dec 2026 — LinkedIn fetch removed; Apply Pack is free
 
 - Ose's calls on open decisions 1 and 2.
