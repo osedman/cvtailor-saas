@@ -34,6 +34,7 @@ describe("activity wording", () => {
 
 describe("admin shell", () => {
   const shell = read("components/admin/admin-shell.tsx")
+  const nav = read("lib/admin-nav.ts")
 
   it("wraps every /admin page", () => {
     expect(read("app/admin/layout.tsx")).toContain("<AdminShell>{children}</AdminShell>")
@@ -41,14 +42,15 @@ describe("admin shell", () => {
 
   it("takes its tabs from the server's answer, not an email list", () => {
     expect(shell).toContain('fetch("/api/admin/me"')
-    expect(shell).toContain("roleAllows(me.role, t.needs)")
+    expect(shell).toContain("adminTabsFor(me.role, pathname)")
+    expect(nav).toContain("roleAllows(role, t.needs)")
     expect(shell).not.toContain("isAdminEmail")
   })
 
   it("section levels in the nav match the routes behind them", () => {
-    expect(shell).toMatch(/href: "\/admin\/courses"[^}]*needs: "admin"/)
-    expect(shell).toMatch(/href: "\/admin\/admins"[^}]*needs: "admin"/)
-    expect(shell).toMatch(/href: "\/admin\/activity"[^}]*needs: "support"/)
+    expect(nav).toMatch(/href: "\/admin\/courses"[^}]*needs: "admin"/)
+    expect(nav).toMatch(/href: "\/admin\/admins"[^}]*needs: "admin"/)
+    expect(nav).toMatch(/href: "\/admin\/activity"[^}]*needs: "support"/)
   })
 
   it("the admin area is not indexed", () => {
