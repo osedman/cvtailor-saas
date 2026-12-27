@@ -231,7 +231,7 @@ describe("the Configuration screen", () => {
   const page = read("app/admin/config/page.tsx")
 
   it("is in the nav for support and up", () => {
-    expect(read("components/admin/admin-shell.tsx")).toMatch(/href: "\/admin\/config"[^}]*needs: "support"/)
+    expect(read("lib/admin-nav.ts")).toMatch(/href: "\/admin\/config"[^}]*needs: "support"/)
   })
 
   it("offers no switch when the environment already has the feature off", () => {

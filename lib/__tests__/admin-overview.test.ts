@@ -313,8 +313,9 @@ describe("overview screen", () => {
   // admin home, with the Overview one click away and a way back to the app.
   it("admin home is Product health, with a way deeper and a way back to Tailr", () => {
     const shell = read("components/admin/admin-shell.tsx")
-    expect(shell).toContain('{ href: "/admin", label: "Product health"')
-    expect(shell).toContain('{ href: "/admin/overview", label: "Overview"')
+    const nav = read("lib/admin-nav.ts")
+    expect(nav).toContain('{ href: "/admin", label: "Product health"')
+    expect(nav).toContain('{ href: "/admin/overview", label: "Overview"')
     expect(shell).toContain('href="/tailor"')
     const home = read("app/admin/page.tsx")
     expect(home).toContain("Product health")

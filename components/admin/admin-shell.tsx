@@ -4,7 +4,9 @@
  * The admin shell: one navigation bar across every /admin page, and the
  * signed-in person's access for the pages underneath it.
  *
- * Built to the Figma frame "Admin — Admins" (admin-nav). Which tabs appear
+ * Built to the Figma frame "Admin — Admins" (admin-nav). The admin home
+ * (/admin) shows the bar without section tabs; the tabs appear once you enter
+ * the full admin (lib/admin-nav.ts). Which tabs appear there
  * comes from /api/admin/me — the same gate the routes use — so the nav never
  * offers a section the server would refuse. That is a convenience, not the
  * security boundary: every route checks again.
@@ -15,7 +17,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/components/auth/auth-provider"
-import { roleAllows, type AdminRole } from "@/lib/admin-roles"
+import type { AdminRole } from "@/lib/admin-roles"
+import { adminTabsFor } from "@/lib/admin-nav"
 import { ROLE_LABELS } from "@/lib/admin-activity-text"
 
 export interface AdminMe {
@@ -40,18 +43,6 @@ export function useAdmin(): AdminContextValue {
 }
 
 export const TWO_STEP_PATH = "/admin/two-step"
-
-const TABS: Array<{ href: string; label: string; short: string; needs: AdminRole }> = [
-  { href: "/admin", label: "Product health", short: "Health", needs: "viewer" },
-  { href: "/admin/overview", label: "Overview", short: "Overview", needs: "viewer" },
-  { href: "/admin/insights", label: "Insights & ops", short: "Insights", needs: "viewer" },
-  { href: "/admin/courses", label: "Courses", short: "Courses", needs: "admin" },
-  { href: "/admin/users", label: "Users", short: "Users", needs: "support" },
-  { href: "/admin/agencies", label: "Agencies", short: "Agencies", needs: "support" },
-  { href: "/admin/admins", label: "Admins", short: "Admins", needs: "admin" },
-  { href: "/admin/activity", label: "Activity", short: "Activity", needs: "support" },
-  { href: "/admin/config", label: "Configuration", short: "Config", needs: "support" },
-]
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth()
@@ -88,7 +79,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     )
   }
 
-  const tabs = TABS.filter((t) => roleAllows(me.role, t.needs))
+  // None on the admin home: the full set appears once you enter the full admin.
+  const tabs = adminTabsFor(me.role, pathname)
   const displayName =
     (user?.user_metadata?.full_name as string | undefined) || user?.email || ""
   const promptTwoStep = me.needsTwoStep && !me.twoStep && pathname !== TWO_STEP_PATH
@@ -102,17 +94,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span className="text-[15px] font-bold text-[#1e1813]">Tailr</span>
               <span className="text-[10.5px] font-bold tracking-[0.14em] text-[#dc4f33]">ADMIN</span>
             </Link>
-            <nav aria-label="Admin sections" className="ns-admin-tabs flex min-w-0 flex-1 items-center gap-4 sm:gap-6">
-              {tabs.map((t) => {
-                const current = t.href === "/admin" ? pathname === "/admin" : pathname.startsWith(t.href)
-                return (
-                  <Link key={t.href} href={t.href} className="ns-admin-tab" aria-current={current ? "page" : undefined}>
-                    <span className="2xl:hidden">{t.short}</span>
-                    <span className="hidden 2xl:inline">{t.label}</span>
-                  </Link>
-                )
-              })}
-            </nav>
+            {tabs.length > 0 ? (
+              <nav aria-label="Admin sections" className="ns-admin-tabs flex min-w-0 flex-1 items-center gap-4 sm:gap-6">
+                {tabs.map((t) => {
+                  const current = t.href === "/admin" ? pathname === "/admin" : pathname.startsWith(t.href)
+                  return (
+                    <Link key={t.href} href={t.href} className="ns-admin-tab" aria-current={current ? "page" : undefined}>
+                      <span className="2xl:hidden">{t.short}</span>
+                      <span className="hidden 2xl:inline">{t.label}</span>
+                    </Link>
+                  )
+                })}
+              </nav>
+            ) : (
+              <div className="min-w-0 flex-1" />
+            )}
             <Link href="/tailor" className="flex shrink-0 items-center gap-1.5 rounded py-2 text-[12px] font-medium text-[#5c534c] hover:text-[#b3341b]" aria-label="Back to the Tailr app">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
               <span className="hidden sm:inline">Back to Tailr</span>

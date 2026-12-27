@@ -132,7 +132,7 @@ describe("the Users screens", () => {
   const one = read("app/admin/users/[id]/page.tsx")
 
   it("the nav offers Users at the level the routes allow", () => {
-    expect(read("components/admin/admin-shell.tsx")).toMatch(/href: "\/admin\/users"[^}]*needs: "support"/)
+    expect(read("lib/admin-nav.ts")).toMatch(/href: "\/admin\/users"[^}]*needs: "support"/)
   })
 
   it("nothing is fetched until the search is long enough", () => {

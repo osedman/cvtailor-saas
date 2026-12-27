@@ -213,7 +213,7 @@ describe("the agency screens", () => {
   const one = read("app/admin/agencies/[id]/page.tsx")
 
   it("the nav offers Agencies at the level the list route allows", () => {
-    expect(read("components/admin/admin-shell.tsx")).toMatch(/href: "\/admin\/agencies"[^}]*needs: "support"/)
+    expect(read("lib/admin-nav.ts")).toMatch(/href: "\/admin\/agencies"[^}]*needs: "support"/)
   })
 
   it("only an admin is shown the create form or editable settings", () => {
