@@ -7,7 +7,7 @@
  * need the candidate look different and are counted at the top. Nothing here
  * submits anything: "Open application" opens the employer's own form.
  */
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowUpRight, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -166,6 +166,13 @@ export function PackView({ initial, tailoredCv, accountEmail }: { initial: Clien
   const [drafting, setDrafting] = useState(false)
   const { template } = useCvTemplate()
   const lastTabbed = useRef(false)
+  // What the candidate typed into their Apply profile wins over what the CV says.
+  const [profile, setProfile] = useState<{ phone?: string; links?: { linkedin?: string; portfolio?: string } }>({})
+  useEffect(() => {
+    let on = true
+    fetch("/api/apply-profile").then((r) => (r.ok ? r.json() : null)).then((d) => { if (on && d?.profile) setProfile(d.profile) }).catch(() => {})
+    return () => { on = false }
+  }, [])
 
   const job = pack.job
   const answers = pack.answers ?? []
@@ -177,14 +184,15 @@ export function PackView({ initial, tailoredCv, accountEmail }: { initial: Clien
   const pdfName = cvFileName(facts.name, job.company, job.title, "pdf")
   const applied = pack.status === "applied"
   const title = [job.title, job.company].filter(Boolean).join(" · ") || "Your pack"
-  const meta = [job.location, job.board ? `via ${BOARD[job.board] ?? job.board}` : ""].filter(Boolean).join(" · ")
+  const meta = [job.location, job.salary, job.board ? `via ${BOARD[job.board] ?? job.board}` : ""].filter(Boolean).join(" · ")
   const formCount = (job.questions ?? []).length
 
   const fields: Array<[string, string]> = ([
     ["Full name", facts.name],
     ["Email", facts.email || accountEmail],
-    ["Phone", facts.phone],
-    ["LinkedIn", facts.linkedin],
+    ["Phone", profile.phone || facts.phone],
+    ["LinkedIn", profile.links?.linkedin || facts.linkedin],
+    ["Portfolio", profile.links?.portfolio ?? ""],
     ["Current title", facts.currentTitle],
     ["Current employer", facts.currentEmployer],
     ["Years of experience", facts.yearsOfExperience === null ? "" : String(facts.yearsOfExperience)],

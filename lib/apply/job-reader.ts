@@ -38,6 +38,8 @@ export interface ReadJob {
   title: string
   company: string
   location: string
+  /** The pay the advert states, as "£65–75k"; absent when it states none (FR-A5). */
+  salary?: string
   description: string
   questions: JobQuestion[]
   applyUrl: string | null
@@ -267,6 +269,29 @@ export function extractJobPosting(html: string): Record<string, unknown> | null 
   return null
 }
 
+const SYMBOL: Record<string, string> = { GBP: "£", EUR: "€", USD: "$" }
+const PER: Record<string, string> = { HOUR: " an hour", DAY: " a day", WEEK: " a week", MONTH: " a month" }
+
+/**
+ * The pay a JobPosting states, as the advert would say it: "£65–75k",
+ * "£450–500 a day". Empty when the posting states none; never an estimate.
+ */
+export function salaryBand(posting: Record<string, unknown> | null | undefined): string {
+  const base = posting?.baseSalary as { currency?: unknown; value?: unknown } | undefined
+  if (!base || typeof base !== "object") return ""
+  const v = (base.value && typeof base.value === "object" ? base.value : { value: base.value }) as { minValue?: unknown; maxValue?: unknown; value?: unknown; unitText?: unknown }
+  const num = (x: unknown) => { const n = typeof x === "string" ? Number(x.replace(/,/g, "")) : typeof x === "number" ? x : NaN; return Number.isFinite(n) && n > 0 ? n : null }
+  const lo = num(v.minValue) ?? num(v.value)
+  const hi = num(v.maxValue) ?? lo
+  if (lo === null || hi === null) return ""
+  const code = str(base.currency).toUpperCase()
+  const sym = SYMBOL[code] ?? (code ? `${code} ` : "")
+  const k = lo >= 1000 && hi >= 1000
+  const show = (n: number) => (k ? String(Math.round(n / 100) / 10) : n.toLocaleString("en-GB"))
+  const range = lo === hi ? show(lo) : `${show(Math.min(lo, hi))}–${show(Math.max(lo, hi))}`
+  return `${sym}${range}${k ? "k" : ""}${PER[str(v.unitText).toUpperCase()] ?? ""}`
+}
+
 const MAX_HOPS = 3
 const MAX_HTML = 2_000_000
 /** Below this a page is a shell that draws itself in the browser, not an advert. */
@@ -334,11 +359,13 @@ async function readPage(fetcher: Fetcher, start: URL, checkHost: (h: string) => 
     const place = (Array.isArray(posting?.jobLocation) ? posting?.jobLocation[0] : posting?.jobLocation) as
       | { address?: { addressLocality?: unknown; addressCountry?: unknown } } | undefined
     const location = [str(place?.address?.addressLocality), str(place?.address?.addressCountry)].filter(Boolean).join(", ")
+    const salary = salaryBand(posting)
     const published = htmlToText(str(posting?.description))
     if (posting && str(posting.title) && published.length >= MIN_DESCRIPTION) {
       return {
         source: "jobposting", board: null,
         title: str(posting.title), company: str(org?.name), location,
+        ...(salary ? { salary } : {}),
         description: published, questions: [],
         applyUrl: str(posting.url) || start.toString(),
       }
@@ -349,6 +376,7 @@ async function readPage(fetcher: Fetcher, start: URL, checkHost: (h: string) => 
     return {
       source: "page_text", board: null,
       title: str(posting?.title), company: str(org?.name), location,
+      ...(salary ? { salary } : {}),
       description: text, questions: [],
       applyUrl: start.toString(),
     }

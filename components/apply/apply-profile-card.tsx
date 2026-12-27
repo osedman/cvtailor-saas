@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { readCvFacts } from "@/lib/apply/cv-facts"
 import { confirmedLabel, type StoredProfile } from "@/lib/apply/pack"
 
 type RowKey = "phone" | "right_to_work" | "notice_period" | "relocate" | "links" | "salary"
@@ -53,6 +54,19 @@ export function ApplyProfileCard() {
   }, [])
   useEffect(() => { void load() }, [load])
 
+  // FR-F1: an empty phone or LinkedIn field opens prefilled from the CV last
+  // tailored. Nothing is stored until the candidate saves it.
+  const [fromCv, setFromCv] = useState<{ phone: string; linkedin: string }>({ phone: "", linkedin: "" })
+  useEffect(() => {
+    let on = true
+    fetch("/api/apply-pack/base-cv").then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!on || typeof d?.cv !== "string" || !d.cv) return
+      const f = readCvFacts(d.cv)
+      setFromCv({ phone: f.phone, linkedin: f.linkedin })
+    }).catch(() => {})
+    return () => { on = false }
+  }, [])
+
   const put = async (body: Record<string, unknown>): Promise<boolean> => {
     setSaving(true)
     try {
@@ -72,9 +86,9 @@ export function ApplyProfileCard() {
   const start = (key: RowKey) => {
     if (!profile) return
     setDraft(
-      key === "links" ? { linkedin: profile.links?.linkedin ?? "", portfolio: profile.links?.portfolio ?? "" }
+      key === "links" ? { linkedin: profile.links?.linkedin || fromCv.linkedin, portfolio: profile.links?.portfolio ?? "" }
         : key === "salary" ? { min: profile.salary?.min ? String(profile.salary.min) : "", max: profile.salary?.max ? String(profile.salary.max) : "" }
-          : { value: valueOf(profile, key) },
+          : { value: valueOf(profile, key) || (key === "phone" ? fromCv.phone : "") },
     )
     setEditing(key)
   }

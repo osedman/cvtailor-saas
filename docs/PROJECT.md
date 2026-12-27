@@ -9501,3 +9501,22 @@ records `jobposting`.
   the shared abuse rate limits; `tailors_used` is a metric, not a quota.
 - Test: `lib/__tests__/scrape-job-linkedin.test.ts` (no fetch made for any
   LinkedIn shape; other pages still read). Staging only.
+
+### 27 Dec 2026 — Apply Pack: stated pay, profile-backed copy fields, CV prefill (staging)
+
+Ose: "continue with the build". Frame 48 was re-read against the build: every
+drawn screen is built. Three requirements the frame already covers were not:
+- **FR-A5 pay.** A job read from JobPosting data carries the pay the advert
+  states ("£65–75k", "£450–500 a day") and the pack header shows it. Never an
+  estimate; absent when the advert states none. Board APIs and pasted text
+  carry none.
+- **FR-D1 copy fields.** Phone and LinkedIn use the Apply profile first, then
+  the CV. Portfolio is a copy row when the profile has one.
+- **FR-F1 prefill.** In the Apply profile, an empty phone or LinkedIn field
+  opens prefilled from the CV last tailored; nothing is stored until saved.
+
+Not checked in a browser. Still unbuilt because no frame exists: the
+Workday-ready fields in the profile (FR-G1), the profile ask in the first
+pack, the 3-day nudge (FR-E3), cover letter on request (FR-C6), the "this
+isn't true" flag and the responsibility line, deleting a pack (FR-F5), and
+the privacy-policy paragraph.

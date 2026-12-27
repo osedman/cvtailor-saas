@@ -17,6 +17,7 @@ import {
   isBlockedHost,
   readJobLink,
   robotsAllows,
+  salaryBand,
   type Fetcher,
 } from "../apply/job-reader"
 
@@ -281,5 +282,38 @@ describe("robots.txt", () => {
   it("finds a JobPosting inside an array", () => {
     expect(extractJobPosting(`<script type="application/ld+json">[{"@type":"JobPosting","title":"x"}]</script>`)).toMatchObject({ title: "x" })
     expect(extractJobPosting(`<script type="application/ld+json">{bad json</script>`)).toBeNull()
+  })
+})
+
+describe("the pay an advert states", () => {
+  const pay = (currency: string, value: unknown) => ({ baseSalary: { "@type": "MonetaryAmount", currency, value } })
+
+  it.each([
+    [pay("GBP", { minValue: 65000, maxValue: 75000, unitText: "YEAR" }), "£65–75k"],
+    [pay("GBP", { minValue: "68,000", maxValue: "72,500" }), "£68–72.5k"],
+    [pay("EUR", { value: 90000, unitText: "YEAR" }), "€90k"],
+    [pay("GBP", { minValue: 450, maxValue: 500, unitText: "DAY" }), "£450–500 a day"],
+    [pay("USD", 120000), "$120k"],
+    [pay("CHF", { minValue: 100000, maxValue: 120000 }), "CHF 100–120k"],
+  ])("reads %j as %s", (posting, expected) => {
+    expect(salaryBand(posting)).toBe(expected)
+  })
+
+  it("says nothing when the advert states no pay", () => {
+    expect(salaryBand({ title: "x" })).toBe("")
+    expect(salaryBand(pay("GBP", { minValue: 0, maxValue: 0 }))).toBe("")
+    expect(salaryBand(pay("GBP", "Competitive"))).toBe("")
+    expect(salaryBand(null)).toBe("")
+  })
+
+  it("is carried on a job read from JobPosting data, and left off when absent", async () => {
+    const make = (extra: object) => `<html><head><script type="application/ld+json">${JSON.stringify({ "@type": "JobPosting", title: "Product Owner", description: `<p>${LONG}</p>`, ...extra })}</script></head><body></body></html>`
+    const read = async (html: string) => {
+      const { fetcher } = fakeFetch({ "https://careers.meridian.example/robots.txt": { text: "" }, "https://careers.meridian.example/jobs/po": { text: html } })
+      const out = await readJobLink("https://careers.meridian.example/jobs/po", { fetcher, checkHost: publicHost })
+      return out.ok ? out.job : null
+    }
+    expect((await read(make(pay("GBP", { minValue: 65000, maxValue: 75000 }))))?.salary).toBe("£65–75k")
+    expect(await read(make({}))).not.toHaveProperty("salary")
   })
 })
