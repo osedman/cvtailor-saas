@@ -34,7 +34,8 @@ async function GET_handler() {
       const byId = new Map((packs ?? []).map((p) => [p.id, p]))
       for (const j of jobs) {
         const p = j.pack_id ? byId.get(j.pack_id) : null
-        j.pack = p
+        // A pack set aside ("Not applying") leaves a plain saved card.
+        j.pack = p && p.status !== 'archived'
           ? { id: p.id, created_at: p.created_at, status: p.status, needs_you: Array.isArray(p.answers) ? p.answers.filter((a: { state?: string }) => a?.state !== 'ready').length : 0 }
           : null
       }

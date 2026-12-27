@@ -14,6 +14,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { readCvFacts } from "@/lib/apply/cv-facts"
 import { confirmedLabel, type StoredProfile } from "@/lib/apply/pack"
+import { LongFormFields } from "./long-form-fields"
 
 type RowKey = "phone" | "right_to_work" | "notice_period" | "relocate" | "links" | "salary"
 
@@ -232,7 +233,9 @@ export function ApplyProfileCard() {
             )}
           </div>
 
-          <div className="mt-4">
+          <LongFormFields profile={profile} put={put} saving={saving} />
+
+          <div className="mt-6">
             {confirmDelete ? (
               <div role="alertdialog" aria-labelledby="ap-delete-q" className="flex flex-wrap items-center gap-2.5">
                 <p id="ap-delete-q" className="t-small" style={{ color: "var(--ns-ink)" }}>Delete every fact above, now? Packs you already made keep their answers.</p>

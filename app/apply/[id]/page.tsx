@@ -14,7 +14,7 @@ import { PackView } from "@/components/apply/pack-view"
 import { usePackBuilder } from "@/components/apply/use-pack-builder"
 import type { ClientPack } from "@/lib/apply/run"
 
-type Loaded = { pack: ClientPack; tailoredCv: string }
+type Loaded = { pack: ClientPack; tailoredCv: string; letter: string }
 
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -31,7 +31,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
       if (res.status === 404) { setState("missing"); return }
       if (!res.ok) { setState("error"); return }
       const d = await res.json()
-      setLoaded({ pack: d.pack as ClientPack, tailoredCv: typeof d.tailor?.result?.tailoredCV === "string" ? d.tailor.result.tailoredCV : "" })
+      setLoaded({ pack: d.pack as ClientPack, tailoredCv: typeof d.tailor?.result?.tailoredCV === "string" ? d.tailor.result.tailoredCV : "", letter: typeof d.tailor?.cover_letter === "string" ? d.tailor.cover_letter : "" })
       setState("ready")
     } catch {
       setState("error")
@@ -83,7 +83,7 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
   }
 
   const { pack, tailoredCv } = loaded
-  if ((pack.status !== "ready" && pack.status !== "applied") || !tailoredCv) {
+  if ((pack.status !== "ready" && pack.status !== "applied" && pack.status !== "archived") || !tailoredCv) {
     return shell(
       <section className="ns-panel">
         <h1 className="t-title text-xl">This pack didn&rsquo;t finish building</h1>
@@ -99,5 +99,5 @@ export default function PackPage({ params }: { params: Promise<{ id: string }> }
     )
   }
 
-  return shell(<PackView initial={pack} tailoredCv={tailoredCv} accountEmail={user.email ?? ""} />, true)
+  return shell(<PackView initial={pack} tailoredCv={tailoredCv} accountEmail={user.email ?? ""} initialLetter={loaded.letter} />, true)
 }

@@ -133,6 +133,41 @@ export function editAnswer(answers: PackAnswer[], id: string, text: string): Edi
   return { ok: true, answers: copy, answer: next }
 }
 
+/**
+ * "This isn't true" on a drafted answer: the answer is removed and the report
+ * is kept on the pack so it can be counted (the target is zero). Only an
+ * answer Tailr drafted can be reported; a profile fact or the candidate's own
+ * edit is theirs to change.
+ */
+export function flagNotTrue(answers: PackAnswer[], id: string): EditOutcome | { ok: false; reason: "not_drafted" } {
+  const i = answers.findIndex((a) => a.id === id)
+  if (i < 0) return { ok: false, reason: "not_found" }
+  const current = answers[i]
+  if (current.kind !== "free" || current.edited || current.state !== "ready" || !current.answer) return { ok: false, reason: "not_drafted" }
+  const next: PackAnswer = { ...current, answer: "", sources: [], state: "dropped", flagged: true, note: "Removed, and reported to us. Write this one yourself." }
+  const out = [...answers]
+  out[i] = next
+  return { ok: true, answers: out, answer: next }
+}
+
+/** True when the advert itself asks for a cover letter (FR-C6). */
+export function asksForCoverLetter(job: { description?: string; questions?: Array<{ label?: string }> } | null | undefined): boolean {
+  const re = /\bcover(?:ing)?[\s-]+letter\b/i
+  return re.test(job?.description ?? "") || (job?.questions ?? []).some((q) => re.test(q?.label ?? ""))
+}
+
+/** A ready pack nobody has applied with is asked about once, from this day on (FR-E3). */
+export const NUDGE_AFTER_DAYS = 3
+
+/** Whole days since the pack was made, or null when the nudge isn't due. */
+export function nudgeDays(createdAt: string | null | undefined, now: Date = new Date()): number | null {
+  if (!createdAt) return null
+  const t = new Date(createdAt).getTime()
+  if (Number.isNaN(t)) return null
+  const days = Math.floor((now.getTime() - t) / 86_400_000)
+  return days >= NUDGE_AFTER_DAYS ? days : null
+}
+
 /** True when an answer runs past the form's word limit. */
 export function overLimit(a: Pick<PackAnswer, "answer" | "wordLimit">): boolean {
   if (!a.wordLimit) return false
@@ -321,4 +356,32 @@ export function profilePatch(key: FactKey | undefined, text: string): Record<str
     return { salary: max > min ? { min, max, currency } : { min, currency } }
   }
   return { [key]: value }
+}
+
+/**
+ * The long-form facts as copy rows, in the order Workday-style forms ask for
+ * them (FR-G1). Only what the candidate has filled in; nothing is inferred.
+ */
+export function longFormRows(p: StoredProfile | null | undefined): Array<[string, string]> {
+  if (!p) return []
+  const rows: Array<[string, string]> = []
+  if (p.legal_name) rows.push(["Legal name", p.legal_name])
+  if (p.address) rows.push(["Address", p.address])
+  for (const e of p.education ?? []) {
+    const years = [e.from, e.to].filter(Boolean).join(" \u2013 ")
+    const text = [[e.qualification, e.subject].filter(Boolean).join(" "), e.school, years].filter(Boolean).join(" \u00b7 ")
+    if (text) rows.push(["Education", text])
+  }
+  const languages = (p.languages ?? []).map((l) => (l.level ? `${l.language} (${l.level})` : l.language)).filter(Boolean).join(", ")
+  if (languages) rows.push(["Languages", languages])
+  if ((p.skills ?? []).length > 0) rows.push(["Skills", (p.skills ?? []).join(", ")])
+  return rows
+}
+
+/** "English (native), French" as the candidate typed it, to the stored shape. */
+export function parseLanguages(text: string): Array<{ language: string; level: string }> {
+  return text.split(/[,;\n]/).map((part) => {
+    const m = part.trim().match(/^(.*?)\s*(?:\(([^)]*)\)|[-\u2013:]\s*(.+))?$/)
+    return { language: (m?.[1] ?? "").trim(), level: (m?.[2] ?? m?.[3] ?? "").trim() }
+  }).filter((l) => l.language)
 }

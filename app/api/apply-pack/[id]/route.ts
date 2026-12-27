@@ -9,10 +9,16 @@
  *                              for a fact, `saveToProfile` names the profile
  *                              field the page may offer to save it to.
  *   { failed: true }           the build could not finish.
+ *   { notTrue: answerId }      "This isn't true" on a drafted answer: the
+ *                              answer is removed and the report is counted.
+ *   { notApplying: true }      the candidate isn't going for this one: the
+ *                              pack is archived; its tracker card stays.
+ * DELETE the pack and its answers, at once (FR-F5). The tailored CV stays in
+ *        History and the tracker card stays, without its pack.
  */
 import { NextRequest, NextResponse } from "next/server"
 import { withTiming } from "@/lib/server-timing"
-import { editAnswer, trackerCard } from "@/lib/apply/pack"
+import { editAnswer, flagNotTrue, trackerCard } from "@/lib/apply/pack"
 import { PACK_COLUMNS, badRequest, failed, isUuid, loadPack, notFound, publicPack, readBody, signedIn, unauthorised, type PackRow } from "@/lib/apply/server"
 
 export const maxDuration = 15
@@ -29,7 +35,7 @@ async function GET_handler(_req: NextRequest, { params }: Ctx) {
     if (pack.tailor_history_id) {
       const { data } = await s.supabase
         .from("tailor_history")
-        .select("id, job_title, company_name, match_score, result")
+        .select("id, job_title, company_name, match_score, result, cover_letter")
         .eq("id", pack.tailor_history_id)
         .eq("user_id", s.user.id)
         .maybeSingle()
@@ -63,6 +69,30 @@ async function PATCH_handler(req: NextRequest, { params }: Ctx) {
       if (error) throw error
       const saveToProfile = edit.answer.kind === "fact" && edit.answer.key && edit.answer.answer ? edit.answer.key : null
       return NextResponse.json({ answer: edit.answer, saveToProfile })
+    }
+
+    if (body.notTrue !== undefined) {
+      if (typeof body.notTrue !== "string") return badRequest("Send the answer's id.")
+      const flag = flagNotTrue(pack.answers ?? [], body.notTrue)
+      if (!flag.ok) {
+        if (flag.reason === "not_found") return NextResponse.json({ error: "We couldn't find that answer." }, { status: 404 })
+        return badRequest("Only an answer Tailr drafted can be reported. Edit this one instead.")
+      }
+      const { error } = await s.supabase.from("apply_packs").update({ answers: flag.answers, updated_at: now }).eq("id", pack.id).eq("user_id", s.user.id)
+      if (error) throw error
+      // Counted by name only: never the question or the answer.
+      console.warn("[apply] drafted answer reported as not true", { pack: pack.id, source: pack.read_source })
+      return NextResponse.json({ answer: flag.answer })
+    }
+
+    if (body.notApplying === true) {
+      if (pack.status === "archived") return NextResponse.json({ pack: publicPack(pack) })
+      if (pack.status !== "ready") return NextResponse.json({ error: "This pack can't be set aside now." }, { status: 409 })
+      const { data, error } = await s.supabase
+        .from("apply_packs").update({ status: "archived", updated_at: now })
+        .eq("id", pack.id).eq("user_id", s.user.id).select(PACK_COLUMNS).single()
+      if (error) throw error
+      return NextResponse.json({ pack: publicPack(data as PackRow) })
     }
 
     if (body.failed === true) {
@@ -126,5 +156,22 @@ async function PATCH_handler(req: NextRequest, { params }: Ctx) {
   }
 }
 
+async function DELETE_handler(_req: NextRequest, { params }: Ctx) {
+  try {
+    const s = await signedIn()
+    if (!s) return unauthorised()
+    const pack = await loadPack(s.supabase, s.user.id, (await params).id)
+    if (!pack) return notFound()
+    const { data, error } = await s.supabase.from("apply_packs").delete().eq("id", pack.id).eq("user_id", s.user.id).select("id")
+    if (error) throw error
+    // Verify the effect: row security can turn a delete into a silent no-op.
+    if (!data || data.length === 0) return failed("delete pack", { name: "nothing_deleted" })
+    return NextResponse.json({ deleted: true })
+  } catch (e) {
+    return failed("delete pack", e)
+  }
+}
+
+export const DELETE = withTiming("/api/apply-pack/[id]", "DELETE", DELETE_handler)
 export const GET = withTiming("/api/apply-pack/[id]", "GET", GET_handler)
 export const PATCH = withTiming("/api/apply-pack/[id]", "PATCH", PATCH_handler)

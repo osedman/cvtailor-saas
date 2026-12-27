@@ -57,6 +57,8 @@ export interface PackAnswer {
   note: string
   wordLimit: number | null
   edited: boolean
+  /** The candidate said this drafted answer wasn't true. Counted; target zero. */
+  flagged?: boolean
 }
 
 const EO = /\b(gender|ethnic|race|racial|disab|veteran|sexual orientation|religio|belief|pronoun|equal opportunit|diversity|self[- ]?identif|hispanic|latino|age range|date of birth|marital|pregnan|transgender)/i

@@ -422,3 +422,24 @@ export async function downloadWordDoc(
   const blob = await buildCvDocxBlob(text, templateId)
   triggerDownload(blob, filename)
 }
+
+/**
+ * Download a cover letter as a real .docx: plain paragraphs, one per blank-line
+ * block, nothing a parser could trip on. Safe no-op when text is empty.
+ */
+export async function downloadLetterDoc(text: string, filename = "cover-letter.docx"): Promise<void> {
+  if (typeof document === "undefined") return
+  const blocks = (text ?? "").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
+  if (blocks.length === 0) return
+  const margin = convertMillimetersToTwip(25)
+  const doc = new Document({
+    sections: [{
+      properties: { page: { margin: { top: margin, bottom: margin, left: margin, right: margin } } },
+      children: blocks.map((b) => new Paragraph({
+        spacing: { after: 200, line: 300 },
+        children: b.split("\n").map((line, i) => new TextRun({ text: line, font: "Calibri", size: 22, break: i > 0 ? 1 : undefined })),
+      })),
+    }],
+  })
+  triggerDownload(await Packer.toBlob(doc), filename)
+}

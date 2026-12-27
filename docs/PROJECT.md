@@ -9530,3 +9530,24 @@ responsibility line / "This isn't true" / cover letter / delete (FR-C6, F5),
 the tracker's 3-day nudge (FR-E3), and the privacy-policy paragraph.
 **Not built; waiting for Ose's sign-off.** The frame was not checked visually:
 the Figma connector hit its call limit straight after drawing it.
+
+### 27 Dec 2026 — Apply Pack: frame 49 built (staging)
+
+Frame 49 (Figma node `796:2`) signed off by Ose on 27 Dec and built. No
+migration: every column and rule it needs was already on staging (checked).
+
+- **Long-form profile fields (FR-G1):** legal name, address, education,
+  languages, skills, sponsorship, 18 or over in the Apply profile; on a
+  Workday-style pack they are copy rows.
+- **First pack asks the profile once (FR-F1):** phone (from the CV), right to
+  work, notice period, salary. Saving fills that pack's waiting facts.
+- **On the pack:** "You send this, not Tailr" line; "This isn't true" removes a
+  drafted answer and marks it `flagged` on the pack (target zero); cover letter
+  on request, saved to the tailoring run (FR-C6); "Delete this pack" (FR-F5).
+- **Tracker (FR-E3):** from day 3 a ready pack's card asks once; "Not applying"
+  archives the pack and leaves a plain saved card.
+- **Privacy policy:** Apply profile and Apply Packs paragraph, in section 3.
+
+Checked: type check clean; 2627 tests pass (6 known `email-environment-guard`
+failures); new screens rendered locally with made-up data at desktop and 375px
+(Geist, no mono, no sideways scroll). **Not checked signed in on staging.**

@@ -6,6 +6,7 @@ import {
   Building2, Send, CheckCircle2, Briefcase, Trophy, Bookmark,
 } from "lucide-react"
 import { toast } from "sonner"
+import { nudgeDays } from "@/lib/apply/pack"
 
 /** Seed used to create a tracker job straight from a saved tailor (e.g. history) */
 export interface JobSeed {
@@ -546,14 +547,18 @@ function KanbanCard({
   onOpen,
   onDragStart,
   onApplied,
+  onNotApplying,
 }: {
   job: Job
   onOpen: () => void
   onDragStart: (e: React.DragEvent) => void
   onApplied: (job: Job) => void
+  onNotApplying: (job: Job) => void
 }) {
   const pack = job.pack ?? null
   const ready = !!pack && job.status === "saved"
+  // FR-E3: one nudge, in the app only, from day 3 until applied or set aside.
+  const nudge = ready && pack.status === "ready" ? nudgeDays(pack.created_at) : null
   const appliedWithPack = !!pack && job.status !== "saved"
 
   return (
@@ -613,6 +618,18 @@ function KanbanCard({
               ? `Pack made ${shortDay(pack.created_at)}${pack.needs_you > 0 ? ` · ${pack.needs_you} field${pack.needs_you === 1 ? "" : "s"} need${pack.needs_you === 1 ? "s" : ""} you` : ""}`
               : `Applied ${shortDay(job.applied_at ?? job.updated_at)} · CV and answers saved for interview prep`}
           </p>
+          {nudge !== null && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-[#fff7f4] px-3 py-2">
+              <p className="text-xs leading-snug text-[#b3341b]">Made {nudge} days ago. Still going for this one?</p>
+              <button
+                type="button"
+                onClick={() => onNotApplying(job)}
+                className="min-h-[24px] text-xs font-semibold text-[#b3341b] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dc4f33] rounded"
+              >
+                Not applying
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 mt-2.5">
             <a
               href={`/apply/${pack.id}`}
@@ -658,10 +675,12 @@ function KanbanColumn({
   onDrop,
   isDragOver,
   onApplied,
+  onNotApplying,
 }: {
   col: typeof COLUMNS[0]
   jobs: Job[]
   onApplied: (job: Job) => void
+  onNotApplying: (job: Job) => void
   onAddJob: () => void
   onOpenJob: (job: Job) => void
   onDragStart: (e: React.DragEvent, jobId: string) => void
@@ -703,6 +722,7 @@ function KanbanColumn({
             onOpen={() => onOpenJob(job)}
             onDragStart={(e) => onDragStart(e, job.id)}
             onApplied={onApplied}
+            onNotApplying={onNotApplying}
           />
         ))}
         {jobs.length === 0 && (
@@ -789,6 +809,20 @@ export function JobTrackerBoard() {
     }
   }, [fetchJobs])
 
+  // "Not applying" on the day-3 nudge: the pack is set aside, the card stays.
+  const handleNotApplying = useCallback(async (job: Job) => {
+    if (!job.pack) return
+    try {
+      const res = await fetch(`/api/apply-pack/${job.pack.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notApplying: true }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "")
+      setJobs(prev => prev.map(j => j.id === job.id ? { ...j, pack: null } : j))
+      toast.success("Pack set aside. The card stays in Saved.")
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || "Couldn't set it aside")
+    }
+  }, [])
+
   const handleUpdate = useCallback((updated: Job) => {
     setJobs(prev => prev.map(j => j.id === updated.id ? { ...updated, pack: updated.pack ?? j.pack } : j))
     setOpenJob(prev => prev?.id === updated.id ? updated : prev)
@@ -837,6 +871,7 @@ export function JobTrackerBoard() {
               onDrop={handleDrop}
               isDragOver={dragOverCol === col.id}
               onApplied={handleApplied}
+              onNotApplying={handleNotApplying}
             />
           ))}
         </div>

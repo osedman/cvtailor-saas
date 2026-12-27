@@ -11,7 +11,7 @@ const hanken = Hanken_Grotesk({
 
 const ACCENT = "#dc4f33"
 const INK = "#1e1813"
-const LAST_UPDATED = "1 July 2026"
+const LAST_UPDATED = "27 December 2026"
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Tailr",
@@ -99,6 +99,16 @@ export default function PrivacyPage() {
             (the maker of Claude), which processes them to produce your results. For company research, the company
             name and role context are used to run a web search. We send only what is needed to generate your output,
             and we never sell your data or use it to train third-party models.
+          </p>
+          <h3 id="apply-packs" className="pt-2 text-[16px] font-bold text-[#1e1813]">Apply profile and Apply Packs</h3>
+          <p>
+            If you use the Apply Pack, we store the facts you type into your Apply profile (such as your phone
+            number, right to work, notice period, salary expectation and links) and each pack we build for you: the
+            job you gave us, the tailored CV and the answers drafted for the form. We use them only to build your
+            packs. Answers are drafted by our AI provider, Anthropic, from your CV and your Apply profile. We do not
+            answer or store diversity or equal-opportunity questions. Tailr never submits an application; you do, on
+            the employer&rsquo;s site. You can delete any fact, your whole Apply profile or any pack at any time, and
+            all of it is deleted with your account.
           </p>
         </Section>
 
