@@ -9520,3 +9520,13 @@ Workday-ready fields in the profile (FR-G1), the profile ask in the first
 pack, the 3-day nudge (FR-E3), cover letter on request (FR-C6), the "this
 isn't true" flag and the responsibility line, deleting a pack (FR-F5), and
 the privacy-policy paragraph.
+
+### 27 Dec 2026 — Apply Pack: frame 49 drawn for the pieces with no design (Figma, for sign-off)
+
+Figma file `AWRRbEOX6rLsltutFDL3zs`, page `2:4`, node `796:2`, to the right of
+frame 48. Five screens in frame 48's own styles: the long-form profile fields
+(FR-G1), the profile asked once in the first pack (FR-F1), the pack's
+responsibility line / "This isn't true" / cover letter / delete (FR-C6, F5),
+the tracker's 3-day nudge (FR-E3), and the privacy-policy paragraph.
+**Not built; waiting for Ose's sign-off.** The frame was not checked visually:
+the Figma connector hit its call limit straight after drawing it.
