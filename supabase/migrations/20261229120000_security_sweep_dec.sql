@@ -20,8 +20,15 @@
 --    caller: authenticated is refused, the service role and definer RPCs
 --    (apply_matched_recommendation) still pass.
 --
--- Safe to run before OR after the code deploy. Idempotent.
--- Run in: tailr-staging first, then production.
+-- ORDER MATTERS, and it is the reverse of the usual rule. Idempotent.
+--
+--   Part 2 (the guard) is safe at any time. It was run by hand in
+--   tailr-staging and in production on 29 Dec 2026.
+--
+--   Part 1 (candidates) must run AFTER the code in this commit is deployed
+--   to that environment. The code before it inserts candidates with the
+--   recruiter's own login, so revoking first breaks adding a CV. The new
+--   code works with or without the revoke.
 
 -- ── 1. candidates: read-only for the browser role ─────────────────────────
 revoke insert, update, delete on agency.candidates from authenticated;

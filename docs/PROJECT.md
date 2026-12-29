@@ -799,5 +799,18 @@ meeting URLs, tracker body spread, outdated `next` / `@sentry/nextjs` /
 **Checked:** `lib/__tests__/security-sweep-dec.test.ts` (new) plus the full
 suite: 2,506 pass, 0 fail. Production build passes. **Not checked:** nothing
 was run against a live site or a real database; the migration has not been
-applied anywhere, so findings 1 and 2 are still open on production and staging
-until Ose runs it.
+applied in full anywhere.
+
+**29 Dec, later — guard fix run in both databases** (Ose: "You run it?").
+`alter function public.guard_recommendation_state() security invoker` run in
+`tailr-staging`, then production. Effect checked on staging as a signed-in
+consumer in a rolled-back transaction: `invited` refused, `applied` refused,
+`seen` still allowed. Production: function confirmed no longer definer; the
+behaviour test was not repeated there, to avoid touching real rows.
+
+**The candidates revoke was NOT run, and my first note was wrong.** I had
+written that the SQL was safe before or after the code. It is not: the code
+on production and staging today inserts candidates with the recruiter's own
+login, so revoking first would break adding a CV. Order for that part is
+code first, then the revoke — in each environment. Until then the candidate
+finding is still open.
