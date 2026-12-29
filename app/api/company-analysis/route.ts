@@ -3,6 +3,7 @@ import { anthropic } from '@/lib/anthropic'
 import { createClient } from '@/lib/supabase/server'
 import { stripDashPunctuation } from '@/lib/sanitize'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { shortText } from '@/lib/ai-input'
 import { errorMessage } from '@/lib/error-message'
 import { sessionUser } from "@/lib/supabase/session-user"
 import { withTiming } from "@/lib/server-timing"
@@ -28,15 +29,18 @@ async function POST_handler(req: NextRequest) {
     const limited = await checkRateLimit(user.id, 'ai')
     if (limited) return limited
 
-    const { companyName, jobTitle, jobDescription } = await req.json()
-    if (!companyName || typeof companyName !== 'string') {
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+    const companyName = shortText(body.companyName, 200)
+    const jobTitle = shortText(body.jobTitle, 200)
+    const jobDescription = typeof body.jobDescription === 'string' ? body.jobDescription : ''
+    if (!companyName) {
       return NextResponse.json({ error: 'No company name available — tailor a CV first so we can identify the company.' }, { status: 400 })
     }
 
     const userPrompt = `Research the company "${companyName}" in the context of this role: ${jobTitle || 'unspecified role'}.
 
 Job description excerpt for context:
-${(jobDescription ?? '').slice(0, 2000)}
+${jobDescription.slice(0, 2000)}
 
 ${PROMPT_SUFFIX}`
 

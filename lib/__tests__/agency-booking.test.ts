@@ -123,6 +123,12 @@ vi.mock("@/lib/agency/notify", () => ({
   facesClient: () => false,
 }))
 vi.mock("@/lib/email", () => ({ sendEmail: async () => ({ sent: true }) }))
+// Which contacts a role belongs to is its own module with its own tests
+// (security-sweep-dec.test.ts); this file's fake database has no `.in()`.
+vi.mock("@/lib/agency/role-contacts", async () => {
+  const actual = await vi.importActual<typeof import("../agency/role-contacts")>("../agency/role-contacts")
+  return { ...actual, contactsTiedToRole: async () => new Set<string>() }
+})
 
 import { peekBooking, respondToBooking } from "../agency/booking"
 

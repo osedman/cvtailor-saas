@@ -16,6 +16,7 @@
  *          returns active rows) but never erases their audit history.
  */
 
+import { exactEmailPattern } from "@/lib/email-match"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
@@ -111,10 +112,12 @@ async function POST_handler(req: NextRequest) {
     // the calling request happened to arrive (a preview host, an internal
     // hostname, an apex redirect).
     const origin = getBusinessOrigin()
+    const pattern = exactEmailPattern(email)
+    if (!pattern) return NextResponse.json({ error: "Valid email required" }, { status: 400 })
     const { data: existing } = await publicAdmin
       .from("profiles")
       .select("id")
-      .ilike("email", email)
+      .ilike("email", pattern)
       .maybeSingle()
 
     let userId = existing?.id as string | undefined

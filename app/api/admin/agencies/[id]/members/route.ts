@@ -70,6 +70,20 @@ async function change(
   return want
 }
 
+/**
+ * Putting YOURSELF into an agency is a full-admin act. A support admin adding
+ * their own account as owner could read every candidate that agency holds;
+ * the activity log recorded it but nothing stopped it (security sweep,
+ * 29 Dec 2026). Fixing someone else's access stays a support job.
+ */
+function selfGrantRefusal(admin: { userId: string; role: string }, targetUserId: string): NextResponse | null {
+  if (targetUserId !== admin.userId || admin.role === "admin") return null
+  return NextResponse.json(
+    { error: "You cannot change your own access to an agency. Ask a full admin." },
+    { status: 403 }
+  )
+}
+
 async function POST_handler(req: NextRequest, { params }: Ctx) {
   try {
     const gate = await requireAdmin("support", { twoStep: true })
@@ -94,6 +108,8 @@ async function POST_handler(req: NextRequest, { params }: Ctx) {
     if (!agency) return NextResponse.json({ error: "That agency no longer exists." }, { status: 404 })
 
     const account = await resolveOrInviteAccount(email)
+    const selfGrant = selfGrantRefusal(gate.admin, account.userId)
+    if (selfGrant) return selfGrant
     const result = await change(gate.admin.userId, id, account.userId, body.role, "active", body.reason)
     if ("refusal" in result) return result.refusal
 
@@ -137,6 +153,8 @@ async function PATCH_handler(req: NextRequest, { params }: Ctx) {
       .from("members").select("user_id").eq("agency_id", id).eq("user_id", body.userId).maybeSingle()
     if (existErr) throw existErr
     if (!existing) return NextResponse.json({ error: "They are not a member of this agency." }, { status: 404 })
+    const selfGrant = selfGrantRefusal(gate.admin, body.userId as string)
+    if (selfGrant) return selfGrant
 
     const result = await change(gate.admin.userId, id, body.userId, role, status, body.reason)
     if ("refusal" in result) return result.refusal

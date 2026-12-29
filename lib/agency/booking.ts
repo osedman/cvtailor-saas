@@ -25,6 +25,7 @@ import { agencyNoticeFrom } from "@/lib/email-senders"
 import { getAppOrigin } from "@/lib/site-url"
 import { buildIcs } from "@/lib/ics"
 import { agencyAdmin, writeAudit, type AgencyClient } from "./db"
+import { contactsTiedToRole, slotIsForRole } from "./role-contacts"
 import { getInterviewSettings } from "./interview-settings"
 import { notify } from "./notify"
 
@@ -317,10 +318,10 @@ async function listOpenWindows(
   const notFor = new Date(Date.now() + settings.minNoticeHours * 3_600_000).toISOString()
   const duration = settings.durationMinutes * 60_000
 
-  const [{ data: slots }, { data: taken }] = await Promise.all([
+  const [{ data: slots }, { data: taken }, roleContacts] = await Promise.all([
     admin
       .from("availability_slots")
-      .select("id, role_id, starts_at, ends_at")
+      .select("id, role_id, contact_id, starts_at, ends_at")
       .eq("agency_id", agencyId)
       .is("revoked_at", null)
       .gt("starts_at", notFor)
@@ -331,9 +332,10 @@ async function listOpenWindows(
       .eq("agency_id", agencyId)
       .neq("status", "cancelled")
       .not("slot_id", "is", null),
+    contactsTiedToRole(admin, agencyId, roleId),
   ])
   const held = new Set((taken ?? []).map((r) => r.slot_id as string))
-  const mine = (slots ?? []).filter((s) => !s.role_id || s.role_id === roleId)
+  const mine = (slots ?? []).filter((s) => slotIsForRole(s, roleId, roleContacts))
   const free = mine.filter((s) => !held.has(s.id as string))
   const windows = free
     .filter((s) => Date.parse(s.ends_at as string) - Date.parse(s.starts_at as string) >= duration)
@@ -360,12 +362,15 @@ async function listOpenWindows(
 /** Every unrevoked window on this role, whatever its time — the denominator
  *  that tells "none were ever offered" apart from "none can be taken". */
 async function countWindowsOnRole(admin: AgencyClient, agencyId: string, roleId: string): Promise<number> {
-  const { data } = await admin
-    .from("availability_slots")
-    .select("id, role_id")
-    .eq("agency_id", agencyId)
-    .is("revoked_at", null)
-  return (data ?? []).filter((s) => !s.role_id || s.role_id === roleId).length
+  const [{ data }, roleContacts] = await Promise.all([
+    admin
+      .from("availability_slots")
+      .select("id, role_id, contact_id")
+      .eq("agency_id", agencyId)
+      .is("revoked_at", null),
+    contactsTiedToRole(admin, agencyId, roleId),
+  ])
+  return (data ?? []).filter((s) => slotIsForRole(s, roleId, roleContacts)).length
 }
 
 export type ClaimOutcome = "claimed" | "taken" | "too_soon" | "gone" | "not_found" | "not_open" | "already_booked"
@@ -385,11 +390,12 @@ async function whyNotOpen(
   roleId: string,
   slotId: string
 ): Promise<"taken" | "too_soon" | "not_open"> {
-  const [{ data: slot }, { data: holder }] = await Promise.all([
-    admin.from("availability_slots").select("id, role_id, starts_at, revoked_at").eq("agency_id", agencyId).eq("id", slotId).maybeSingle(),
+  const [{ data: slot }, { data: holder }, roleContacts] = await Promise.all([
+    admin.from("availability_slots").select("id, role_id, contact_id, starts_at, revoked_at").eq("agency_id", agencyId).eq("id", slotId).maybeSingle(),
     admin.from("interview_rounds").select("id").eq("agency_id", agencyId).eq("slot_id", slotId).neq("status", "cancelled").limit(1),
+    contactsTiedToRole(admin, agencyId, roleId),
   ])
-  if (!slot || slot.revoked_at || (slot.role_id && slot.role_id !== roleId)) return "not_open"
+  if (!slot || slot.revoked_at || !slotIsForRole(slot, roleId, roleContacts)) return "not_open"
   if ((holder ?? []).length > 0) return "taken"
   const { settings } = await getInterviewSettings(agencyId, roleId)
   const notFor = Date.now() + settings.minNoticeHours * 3_600_000

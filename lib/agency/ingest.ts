@@ -131,7 +131,10 @@ export async function ingestCandidate(
       )
     }
 
-    // 3. Candidate row through the user-scoped client (RLS enforces role).
+    // 3. Candidate row through the service role. The browser role has no
+    // write grant on agency.candidates (security sweep, 29 Dec 2026): a
+    // recruiter writing the table directly could set a person's own consent
+    // fields. Ownership of the role and the writer check are asserted above.
     const { data: ref, error: refError } = await admin.rpc("next_candidate_ref", {
       p_role: roleId,
     })
@@ -140,7 +143,7 @@ export async function ingestCandidate(
     const { data: roleBrief } = await db.from("job_roles").select("brief_config").eq("id", roleId).maybeSingle()
     const briefRefs = (roleBrief?.brief_config as { referencesWanted?: unknown } | null)?.referencesWanted
     const referencesWanted = (["character", "hr"] as const).filter((k) => (Array.isArray(briefRefs) ? briefRefs.includes(k) : k === "character"))
-    const { data: candidate, error: candError } = await db
+    const { data: candidate, error: candError } = await admin
       .from("candidates")
       .insert({
         agency_id: ctx.agencyId,

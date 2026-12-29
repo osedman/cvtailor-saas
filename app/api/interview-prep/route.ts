@@ -3,6 +3,7 @@ import { anthropic, INTERVIEW_PREP_TOOL } from '@/lib/anthropic'
 import { createClient } from '@/lib/supabase/server'
 import { sanitizeDeep } from '@/lib/sanitize'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { readCvAndJd } from '@/lib/ai-input'
 import { errorMessage } from '@/lib/error-message'
 import { sessionUser } from "@/lib/supabase/session-user"
 import { withTiming } from "@/lib/server-timing"
@@ -18,8 +19,9 @@ async function POST_handler(req: NextRequest) {
     const limited = await checkRateLimit(user.id, 'ai')
     if (limited) return limited
 
-    const { cv, jobDescription } = await req.json()
-    if (!cv || !jobDescription) return NextResponse.json({ error: 'Missing inputs' }, { status: 400 })
+    const input = readCvAndJd(await req.json().catch(() => null))
+    if (!input.ok) return NextResponse.json({ error: input.error }, { status: 400 })
+    const { cv, jobDescription } = input
 
     const message = await anthropic.messages.create(
       {

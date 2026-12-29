@@ -4,6 +4,7 @@
  * Server-only (service-role clients). Routes under /api/admin/agencies call
  * these after lib/admin-access.ts has let the admin through.
  */
+import { exactEmailPattern } from "@/lib/email-match"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { sendEmail } from "@/lib/email"
@@ -26,7 +27,9 @@ export interface ResolvedAccount {
  */
 export async function resolveOrInviteAccount(email: string): Promise<ResolvedAccount> {
   const admin = createAdminClient()
-  const { data: existing } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle()
+  const pattern = exactEmailPattern(email)
+  if (!pattern) throw new Error("That is not a valid email address.")
+  const { data: existing } = await admin.from("profiles").select("id").ilike("email", pattern).maybeSingle()
   if (existing?.id) return { userId: existing.id as string, inviteHash: null }
 
   const { data: invited, error } = await admin.auth.admin.generateLink({

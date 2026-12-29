@@ -24,6 +24,7 @@
  */
 
 import { agencyAdmin, writeAudit } from "./db"
+import { contactsTiedToRole, slotIsForRole } from "./role-contacts"
 import { inviteCohort, type CohortInviteResult } from "./cohort"
 import { getInterviewSettings } from "./interview-settings"
 
@@ -120,7 +121,7 @@ export async function getWaveState(agencyId: string, roleId: string): Promise<Wa
       .eq("role_id", roleId),
     admin
       .from("availability_slots")
-      .select("id, role_id, starts_at, ends_at")
+      .select("id, role_id, contact_id, starts_at, ends_at")
       .eq("agency_id", agencyId)
       .is("revoked_at", null)
       .gt("ends_at", new Date().toISOString()),
@@ -158,9 +159,12 @@ export async function getWaveState(agencyId: string, roleId: string): Promise<Wa
   // (21 Sep 2026).
   const notBefore = Date.now() + settings.minNoticeHours * 3_600_000
   const duration = settings.durationMinutes * 60_000
+  // Same scoping as the booking doorway: a general window counts only when
+  // the contact who offered it is one of this role's own.
+  const roleContacts = await contactsTiedToRole(admin, agencyId, roleId)
   const openWindows = (slots ?? []).filter(
     (s) =>
-      (!s.role_id || s.role_id === roleId) &&
+      slotIsForRole(s, roleId, roleContacts) &&
       !heldSlots.has(s.id as string) &&
       Date.parse(s.starts_at as string) > notBefore &&
       Date.parse(s.ends_at as string) - Date.parse(s.starts_at as string) >= duration

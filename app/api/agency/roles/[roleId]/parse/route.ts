@@ -34,7 +34,7 @@ import { createJob, extractFileText, finishJob } from "@/lib/agency/ingest"
 import type { Weight } from "@/lib/agency/types"
 import { errorMessage } from "@/lib/error-message"
 import { withTiming } from "@/lib/server-timing"
-import { fetchPublicUrl, BlockedUrlError } from "@/lib/net/public-fetch"
+import { fetchPublicUrl, readTextCapped, BlockedUrlError } from "@/lib/net/public-fetch"
 
 export const maxDuration = 300
 
@@ -130,7 +130,7 @@ async function fetchJdFromLink(raw: string): Promise<string> {
   if (!res.ok) {
     throw new AgencyAccessError(`The page answered ${res.status}. Paste the text instead.`)
   }
-  const body = (await res.text()).slice(0, 1_000_000)
+  const body = await readTextCapped(res, 1_000_000)
   const text = htmlToText(body)
   if (text.length < 100) {
     throw new AgencyAccessError("Could not read a job description at that link. Paste the text instead.")

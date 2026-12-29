@@ -296,7 +296,7 @@ async function POST_handler(req: NextRequest) {
       jobDescription = brief.jd
     }
 
-    if (!cv || !jobDescription) {
+    if (!cv || !jobDescription || typeof cv !== 'string' || typeof jobDescription !== 'string') {
       return NextResponse.json({ error: 'Both cv and jobDescription are required' }, { status: 400 })
     }
     if (cv.length > CV_RAW_LIMIT || jobDescription.length > JD_RAW_LIMIT) {

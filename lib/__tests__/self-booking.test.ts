@@ -36,7 +36,9 @@ describe("claiming a window", () => {
 
   it("a window offered against another role is not on offer here", () => {
     const fn = src.slice(src.indexOf("async function listOpenWindows"))
-    expect(fn).toMatch(/!s\.role_id \|\| s\.role_id === roleId/)
+    // A general window also has to come from one of this role's own contacts
+    // (security sweep, 29 Dec 2026) — slotIsForRole holds both rules.
+    expect(fn).toMatch(/slotIsForRole\(s, roleId, roleContacts\)/)
   })
 
   it("shows nothing to choose once a time is held, declined or cancelled", () => {

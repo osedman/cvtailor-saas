@@ -126,13 +126,24 @@ async function POST_handler(
     // ref keeps the record meaningful after purge.
     const { data: submission } = await admin
       .from("submissions")
-      .select("role_id")
+      .select("role_id, snapshot")
       .eq("id", recipient.submission_id)
       .single()
+
+    // Only someone this client was actually sent. The ref used to be taken
+    // as given, and the wave release invites from these rows — so a portal
+    // link could request an interview for a candidate who was never on its
+    // shortlist (security sweep, 29 Dec 2026).
+    const sent = disclosePortalSnapshot(submission?.snapshot)?.shortlisted ?? []
+    if (!sent.some((e) => e.ref === candidateRef)) {
+      return NextResponse.json({ error: "That candidate is not on this shortlist" }, { status: 400 })
+    }
+
     const { data: candidate } = submission
       ? await admin
           .from("candidates")
           .select("id")
+          .eq("agency_id", recipient.agency_id)
           .eq("role_id", submission.role_id)
           .eq("ref", candidateRef)
           .maybeSingle()

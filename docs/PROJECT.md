@@ -763,3 +763,41 @@ Nothing else from staging (Apply Pack stays on staging).
 | **Admin home no longer shows the full admin tabs** | Bug | (pushed to `staging`, no PR) | **27 Dec.** Ose reported that `/admin` on production showed every admin tab by default, when the full set should appear only after choosing to enter the full admin. Cause: code, not configuration. The nav (`components/admin/admin-shell.tsx`) wraps every `/admin` page and filtered its tabs by role only, never by page, so the home showed all nine; the 17 Dec work restored the Product health page and added "Go deeper: full admin" but left the tabs on the home. `main` and `staging` were identical here; no env var, flag or migration is involved. Fix: the tab list and its rule moved to `lib/admin-nav.ts`; on `/admin` the bar keeps the Tailr ADMIN mark, "Back to Tailr" and the role pill but shows no section tabs; every page inside the full admin (from `/admin/overview`) shows the role's tabs as before. The "Health" tab inside the full admin returns to the home, where the tabs are hidden again. No new Figma frame: nothing new is drawn, an existing row is hidden on one page. New `lib/__tests__/admin-nav.test.ts` failed before the fix and passes after; type check clean; full suite passes except the six known `email-environment-guard` failures. **Not checked in a browser** (no admin sign-in available to the agent): Ose to confirm on staging. **Not on production**: needs Ose's go-ahead to merge to `main`. |
 
 Released to production 27 Dec 2026 on Ose's go ("Checked, merge it"), after Ose checked it on staging. Code only.
+
+### 29 Dec 2026 — Security sweep: nine holes closed (branch `fix/security-sweep-dec`, NOT on production)
+
+Ose asked for a full security scan of consumer and B2B, then "Start fixing".
+Everything was checked against `origin/main` and the live production database.
+Branch is cut from `main`. **Not merged, not deployed, migration not run.**
+
+| What an attacker could do | Fix |
+|---|---|
+| A recruiter could write `agency.candidates` directly and mark a candidate as having agreed to be put forward, change their email, or stop their purge. No audit row. | Migration `20261229120000_security_sweep_dec.sql` revokes insert/update from the browser role and drops the two write policies; `lib/agency/ingest.ts` (the one user-scoped insert) now writes through the service role after its existing ownership check. |
+| A consumer could mark their own recommendation "invited" or "applied". The guard trigger was fixed on 15 Aug and put back as `SECURITY DEFINER` by the 5 and 6 Sep migrations. | Same migration: `alter function public.guard_recommendation_state() security invoker`. |
+| A client with a portal link could request an interview for a candidate never on their shortlist; the wave release then invited them. | `app/api/portal/[token]/route.ts` refuses a ref that is not in the submission's snapshot. |
+| A candidate invited for client A's role could see and claim the general interview windows of client B's hiring manager. | New `lib/agency/role-contacts.ts`; the booking doorway and the wave planner count a general window only when its contact belongs to the role. |
+| An owner inviting `jo%@gmail.com` attached a stranger's account to the agency (same on the admin path). | `lib/email-match.ts` escapes the wildcards; both invite paths use it. |
+| A recruiter could make the server fetch internal addresses written as `[::ffff:127.0.0.1]`. | `lib/net/public-fetch.ts` now reads inside IPv6 addresses (mapped, compatible, NAT64, 6to4, Teredo) and caps the body it reads. |
+| One account could send unlimited text to cover letter, pitches, interview prep and company analysis. | `lib/ai-input.ts`: same 30,000 / 20,000 character ceilings as the tailor, type-checked. |
+| A support-level admin could add themselves as owner of any agency. | `app/api/admin/agencies/[id]/members/route.ts`: changing your own agency access needs a full admin. Two-step stays OFF, as Ose decided on 7 Dec. |
+| The recruiter was handed the candidate's consent link with nothing recording it. | "Copy their link" stays (it is the only route when there is no email on file) but now writes `capture_link_handed_to_recruiter` to the activity log, and the link is no longer returned once the email has gone. |
+
+**Withdrawn from the report:** "parse-cv and scrape-job have no rate limit" was
+wrong. Both already use `checkPublicToolLimit` (30 Sep access audit) and are
+public on purpose. No change made.
+
+**Left as they are, need Ose's decision:** the rate limiter still lets requests
+through when its database call fails (a documented choice); two-step for admin
+changes is still off.
+
+**Not yet fixed (low):** owners and recruiters writing `agency.members` /
+`job_roles.status` directly, raw database error text in 500s, the
+state-changing GET on `admin/course-sync`, no security headers, unvalidated
+meeting URLs, tracker body spread, outdated `next` / `@sentry/nextjs` /
+`mammoth`.
+
+**Checked:** `lib/__tests__/security-sweep-dec.test.ts` (new) plus the full
+suite: 2,506 pass, 0 fail. Production build passes. **Not checked:** nothing
+was run against a live site or a real database; the migration has not been
+applied anywhere, so findings 1 and 2 are still open on production and staging
+until Ose runs it.
