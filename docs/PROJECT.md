@@ -814,3 +814,22 @@ on production and staging today inserts candidates with the recruiter's own
 login, so revoking first would break adding a CV. Order for that part is
 code first, then the revoke — in each environment. Until then the candidate
 finding is still open.
+
+**1 Jan 2027 — two low-severity items added to the same branch.** Joining
+links: `safeMeetingUrl` in `lib/agency/rounds.ts` stores an https web address
+or nothing (a link pasted without `https://` is completed, anything else is
+refused). Security headers in `next.config.js`: no page can be framed by
+another site, `nosniff` everywhere, and the token doorways send no referrer.
+Full suite 2,508 pass; build passes. Headers **not checked on a deployed
+page** yet.
+
+**Looked at and deliberately left:** `admin/course-sync` stays a GET (it is
+the owner's type-a-URL tool, admin only, and only re-runs a sync); the tracker
+body already strips server-owned fields (`lib/tracker-body.ts`), so that
+finding was stale; the viewer-triggered recommendation call is rate limited
+and blocking it could blank a viewer's board. Still open: direct writes to
+`agency.members`, raw database text in 500 responses, dependency upgrades.
+
+**Repository is public.** The compare page loaded signed out. This branch
+describes the candidates hole, which stays open until the code deploys and
+the revoke runs. Ose to decide on making the repository private.

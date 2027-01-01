@@ -13,6 +13,26 @@ const nextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Security sweep, 29 Dec 2026: the app sent no security headers at all.
+  // Nothing in Tailr is meant to be shown inside another site's frame, so
+  // framing is refused (clickjacking). The token doorways carry a secret in
+  // the URL, so they send no referrer to anything they link to.
+  async headers() {
+    const base = [
+      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    ]
+    const noReferrer = [{ key: 'Referrer-Policy', value: 'no-referrer' }]
+    return [
+      { source: '/:path*', headers: base },
+      ...['booking', 'consent', 'reference', 'portal', 'rights', 'arc'].map((door) => ({
+        source: `/${door}/:path*`,
+        headers: noReferrer,
+      })),
+    ]
+  },
   async redirects() {
     return [
       // /walkthrough was deleted on 12 Aug 2026. Win-back emails already in

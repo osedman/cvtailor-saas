@@ -9,6 +9,7 @@ import { isPrivateAddress, readTextCapped } from "@/lib/net/public-fetch"
 import { exactEmailPattern } from "@/lib/email-match"
 import { readCvAndJd, shortText, CV_RAW_LIMIT } from "@/lib/ai-input"
 import { slotIsForRole } from "@/lib/agency/role-contacts"
+import { safeMeetingUrl } from "@/lib/agency/rounds"
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8")
 
@@ -124,5 +125,27 @@ describe("database and doorway fixes", () => {
     const src = read("app/api/agency/roles/[roleId]/consent/route.ts")
     expect(src).toMatch(/capture_link_handed_to_recruiter/)
     expect(src).toMatch(/if \(emailed\) return NextResponse\.json\(\{ ok: true, emailed, resend: request\.resend \}\)/)
+  })
+})
+
+describe("low-severity hardening", () => {
+  it("a joining link is an https web address or nothing", () => {
+    expect(safeMeetingUrl("")).toBe("")
+    expect(safeMeetingUrl("https://meet.example.com/abc")).toBe("https://meet.example.com/abc")
+    expect(safeMeetingUrl("teams.microsoft.com/l/meetup/1")).toBe("https://teams.microsoft.com/l/meetup/1")
+    for (const bad of ["javascript:alert(1)", "http://meet.example.com/a", "data:text/html,x", "https://user:pw@meet.example.com/", "https://localhost/x"]) {
+      expect(() => safeMeetingUrl(bad)).toThrow()
+    }
+  })
+  it("every page refuses to be framed and the doorways send no referrer", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const config = require("../../next.config.js")
+    const rules: Array<{ source: string; headers: Array<{ key: string; value: string }> }> = await config.headers()
+    const all = rules.find((r) => r.source === "/:path*")!
+    expect(all.headers).toContainEqual({ key: "Content-Security-Policy", value: "frame-ancestors 'self'" })
+    expect(all.headers).toContainEqual({ key: "X-Content-Type-Options", value: "nosniff" })
+    for (const door of ["booking", "consent", "reference", "portal", "rights"]) {
+      expect(rules.find((r) => r.source === `/${door}/:path*`)?.headers).toContainEqual({ key: "Referrer-Policy", value: "no-referrer" })
+    }
   })
 })

@@ -44,6 +44,28 @@ import type {
 const MAX_SLOT_HOURS = 12
 const MAX_URL = 500
 
+/**
+ * A joining link is shown to the candidate and the client as something to
+ * click, so it is an https web address or it is nothing. It used to be stored
+ * as typed (security sweep, 29 Dec 2026). "teams.microsoft.com/…" without a
+ * scheme is what people paste, so that is completed rather than refused.
+ */
+export function safeMeetingUrl(raw: string | undefined | null): string {
+  const typed = (raw ?? "").trim().slice(0, MAX_URL)
+  if (!typed) return ""
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`
+  let url: URL
+  try {
+    url = new URL(withScheme)
+  } catch {
+    throw new AgencyAccessError("That joining link is not a web address")
+  }
+  if (url.protocol !== "https:" || !url.hostname.includes(".") || url.username || url.password) {
+    throw new AgencyAccessError("A joining link must be an https:// web address")
+  }
+  return url.toString().slice(0, MAX_URL)
+}
+
 /** The HM-side authorisation boundary: they may only act on their own links. */
 function linkFor(ctx: HiringContext, contactId: string) {
   const link = ctx.links.find((l) => l.contactId === contactId)
@@ -494,7 +516,7 @@ export async function scheduleRound(
     slot_id: input.slotId,
     scheduled_at: slot.starts_at as string,
     duration_minutes: input.durationMinutes ?? 45,
-    meeting_url: (input.meetingUrl ?? "").slice(0, MAX_URL),
+    meeting_url: safeMeetingUrl(input.meetingUrl),
     status: "scheduled",
   }
   const { data: round, error } = reuseId
